@@ -41,7 +41,13 @@
       id: 2,
       name: 'Bamboo Wind',
       bpm: 96,
-      targetCuts: 14,
+      targetCuts: 2,
+      startingMoves: 10,
+      dualLanes: true,
+      lanes: [
+        { label: 'LANE 1', targetBpm: 84, completed: false },
+        { label: 'LANE 2', targetBpm: 108, completed: false },
+      ],
       maxBranches: 5,
       spawnIntervalBeats: 2,
       perfectWindow: 0.13,
@@ -197,6 +203,8 @@
       this.moves = 15;
       this.cutsCompleted = 0;
       this.challengeIndex = 0;
+      this.activeLaneIndex = 0;
+      this.laneStatus = [false, false];
       this.displayProgress = 0;
       this.lastPruneTime = 0;
       this.currentCadence = 0;
@@ -246,6 +254,14 @@
 
     get currentChallenge() {
       const lvl = this.currentLevel;
+      if (lvl.dualLanes && lvl.lanes) {
+        const lane = lvl.lanes[this.activeLaneIndex];
+        return {
+          title: lane.label,
+          targetBpm: lane.targetBpm,
+          guide: `Dual Lanes: Match ${lane.label} (${lane.targetBpm} BPM) • Press TAB or ↑/↓ to switch lanes`,
+        };
+      }
       if (lvl.challenges && lvl.challenges[this.challengeIndex]) {
         return lvl.challenges[this.challengeIndex];
       }
@@ -351,6 +367,12 @@
           if (this.state === GameState.TITLE) return; // Menu buttons handle start
           e.preventDefault();
           this.handlePrimaryAction();
+        } else if (e.code === 'Tab' || e.code === 'ArrowUp' || e.code === 'ArrowDown') {
+          if (this.state === GameState.PLAYING && this.currentLevel.dualLanes) {
+            e.preventDefault();
+            this.activeLaneIndex = this.activeLaneIndex === 0 ? 1 : 0;
+            this.sound.playSlideTick();
+          }
         } else if (e.code === 'KeyP') {
           this.togglePause();
         } else if (e.code === 'KeyM') {
@@ -494,9 +516,11 @@
 
     startLevel() {
       this.state = GameState.PLAYING;
-      this.moves = 15;
+      this.moves = this.currentLevel.startingMoves || 15;
       this.cutsCompleted = 0;
       this.challengeIndex = 0;
+      this.activeLaneIndex = 0;
+      this.laneStatus = [false, false];
       this.displayProgress = 0;
       this.lastPruneTime = 0;
       this.currentCadence = 0;
@@ -536,14 +560,33 @@
     }
 
     attemptPrune() {
+      if (this.currentLevel.dualLanes && this.laneStatus[this.activeLaneIndex]) {
+        this.feedbackText = 'LANE ALREADY MATCHED — SWITCH LANES';
+        this.feedbackColor = '#d4a359';
+        this.feedbackTimer = 0.8;
+        return;
+      }
+
       const targetBpm = this.currentChallenge.targetBpm;
       const cadenceDiff = Math.abs(this.platformCadence - targetBpm);
 
       if (cadenceDiff <= 2) {
         this.moves += 1;
+        if (this.currentLevel.dualLanes) {
+          this.laneStatus[this.activeLaneIndex] = true;
+          if (!this.laneStatus[0] || !this.laneStatus[1]) {
+            this.activeLaneIndex = this.activeLaneIndex === 0 ? 1 : 0;
+          }
+        }
         this.registerHit('EXACT MATCH! +1 Move', 200, '#d4a359');
       } else if (cadenceDiff <= 6) {
         this.moves = Math.max(0, this.moves - 1);
+        if (this.currentLevel.dualLanes) {
+          this.laneStatus[this.activeLaneIndex] = true;
+          if (!this.laneStatus[0] || !this.laneStatus[1]) {
+            this.activeLaneIndex = this.activeLaneIndex === 0 ? 1 : 0;
+          }
+        }
         this.registerHit('CLOSE (-1 Move)', 100, '#5c8a47');
       } else {
         this.registerMiss();
@@ -831,13 +874,20 @@
       ctx.ellipse(LOGICAL_WIDTH / 2 - 80, 438, rippleR, rippleR * 0.22, 0, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Glowing Wooden Platforms
+      // Glowing Wooden Platforms (Split elevated platforms in Level 2+)
       ctx.save();
       ctx.shadowColor = 'rgba(212, 163, 89, 0.55)';
       ctx.shadowBlur = 10 + Math.sin(this.ambientTime * 3) * 4;
       ctx.fillStyle = '#6b4c35';
-      ctx.fillRect(105, 390, 140, 10);
-      ctx.fillRect(715, 384, 140, 10);
+      if (this.currentLevel.dualLanes) {
+        ctx.fillRect(85, 360, 120, 10);
+        ctx.fillRect(215, 396, 95, 10);
+        ctx.fillRect(650, 396, 95, 10);
+        ctx.fillRect(755, 354, 120, 10);
+      } else {
+        ctx.fillRect(105, 390, 140, 10);
+        ctx.fillRect(715, 384, 140, 10);
+      }
       ctx.restore();
 
       // Simple Mossy Stone & Bamboo Obstacles
@@ -898,11 +948,13 @@
       ctx.bezierCurveTo(cx - 25, baseY - 60, cx + 25, baseY - 120, cx - 5, baseY - 175);
       ctx.stroke();
 
-      // Overgrown branches
+      // Overgrown branches (gently swaying in Level 2+)
       for (const b of this.branches) {
+        const sway = this.currentLevel.dualLanes ? Math.sin(this.ambientTime * 2.4 + b.yOffset) * 0.1 : 0;
+        const angle = b.angle + sway;
         const startY = baseY + b.yOffset;
-        const endX = cx + Math.sin(b.angle) * b.length * b.growth;
-        const endY = startY - Math.cos(b.angle) * b.length * 0.5 * b.growth;
+        const endX = cx + Math.sin(angle) * b.length * b.growth;
+        const endY = startY - Math.cos(angle) * b.length * 0.5 * b.growth;
 
         ctx.strokeStyle = '#6e523d';
         ctx.lineWidth = 6;
@@ -1013,6 +1065,57 @@
     }
 
     drawMetronomeBar(ctx) {
+      if (this.currentLevel.dualLanes && this.currentLevel.lanes) {
+        const laneW = 210;
+        const gap = 24;
+        const startX = (LOGICAL_WIDTH - (laneW * 2 + gap)) / 2;
+        const y = LOGICAL_HEIGHT - 52;
+
+        this.currentLevel.lanes.forEach((lane, idx) => {
+          const lx = startX + idx * (laneW + gap);
+          const isActive = idx === this.activeLaneIndex;
+          const isDone = this.laneStatus[idx];
+
+          ctx.fillStyle = isActive ? 'rgba(24, 29, 23, 0.88)' : 'rgba(24, 29, 23, 0.55)';
+          ctx.strokeStyle = isDone
+            ? '#8cd16d'
+            : isActive
+              ? '#d4a359'
+              : 'rgba(212, 163, 89, 0.25)';
+          ctx.lineWidth = isActive ? 2 : 1;
+          ctx.beginPath();
+          ctx.roundRect(lx - 12, y - 30, laneW + 24, 56, 10);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.font = '700 11px "Segoe UI", sans-serif';
+          ctx.fillStyle = isDone ? '#8cd16d' : '#d4a359';
+          ctx.textAlign = 'left';
+          ctx.fillText(isDone ? `${lane.label} ✓` : `${lane.label}: ${lane.targetBpm} BPM`, lx, y - 10);
+
+          if (isActive && !isDone) {
+            const diff = Math.abs(this.platformCadence - lane.targetBpm);
+            ctx.fillStyle = diff <= 2 ? '#8cd16d' : '#ede8dc';
+            ctx.textAlign = 'right';
+            ctx.fillText(`${this.platformCadence} BPM`, lx + laneW, y - 10);
+          }
+
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+          ctx.beginPath();
+          ctx.roundRect(lx, y, laneW, 12, 6);
+          ctx.fill();
+
+          if (isActive) {
+            const markerX = lx + this.beatProgress * laneW;
+            ctx.fillStyle = '#f4efe6';
+            ctx.beginPath();
+            ctx.arc(markerX, y + 6, 7, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        });
+        return;
+      }
+
       const barW = 380;
       const barH = 14;
       const x = (LOGICAL_WIDTH - barW) / 2;
