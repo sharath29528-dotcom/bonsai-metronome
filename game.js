@@ -60,8 +60,14 @@
       id: 3,
       name: 'Mossy Stone',
       bpm: 112,
-      targetCuts: 4,
+      targetCuts: 3,
       startingMoves: 10,
+      twistingCanopy: true,
+      challenges: [
+        { title: 'Winding Roots', targetBpm: 104, guide: 'Level 3 (1/3): Match 104 BPM — watch for branch obstacles!' },
+        { title: 'Shifting Moss', targetBpm: 122, guide: 'Level 3 (2/3): Tempo shifts to 122 BPM!' },
+        { title: 'Canopy Storm', targetBpm: 136, guide: 'Level 3 (3/3): Final cadence 136 BPM!' },
+      ],
       maxBranches: 6,
       spawnIntervalBeats: 1,
       perfectWindow: 0.12,
@@ -714,7 +720,12 @@
       if (this.cadenceWarningTimer > 0) this.cadenceWarningTimer -= dt;
 
       // Branch-knot collision check when sliding in Level 2+
-      if (this.currentLevel.dualLanes && Math.abs(this.pendulumPos - this.branchKnotPos) < 0.045 && Math.abs(this.pendulumVelocity) > 0.4) {
+      const knots = this.currentLevel.twistingCanopy ? [-0.4, 0.3] : [this.branchKnotPos];
+      if (
+        (this.currentLevel.dualLanes || this.currentLevel.twistingCanopy) &&
+        knots.some((k) => Math.abs(this.pendulumPos - k) < 0.045) &&
+        Math.abs(this.pendulumVelocity) > 0.4
+      ) {
         this.shakeTimer = 0.12;
         this.feedbackText = 'BRANCH KNOT!';
         this.feedbackColor = '#d4a359';
@@ -911,12 +922,26 @@
       ctx.ellipse(LOGICAL_WIDTH / 2 - 80, 438, rippleR, rippleR * 0.22, 0, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Glowing Wooden Platforms (Synchronized with lane beats in Level 2+)
+      // Glowing Wooden Platforms (Synchronized in Level 2, Interconnected in Level 3)
       ctx.save();
       ctx.shadowColor = 'rgba(212, 163, 89, 0.55)';
       ctx.shadowBlur = 10 + Math.sin(this.ambientTime * 3) * 4;
       ctx.fillStyle = '#6b4c35';
-      if (this.currentLevel.dualLanes) {
+      if (this.currentLevel.twistingCanopy) {
+        ctx.fillRect(90, 345, 130, 10);
+        ctx.fillRect(240, 385, 110, 10);
+        ctx.fillRect(610, 385, 110, 10);
+        ctx.fillRect(740, 345, 130, 10);
+        // Interconnected wooden bridges
+        ctx.strokeStyle = 'rgba(107, 76, 53, 0.7)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(220, 350);
+        ctx.lineTo(240, 390);
+        ctx.moveTo(720, 390);
+        ctx.lineTo(740, 350);
+        ctx.stroke();
+      } else if (this.currentLevel.dualLanes) {
         const bob1 = Math.sin(this.laneBeatProgress[0] * Math.PI * 2) * 8;
         const bob2 = Math.sin(this.laneBeatProgress[1] * Math.PI * 2) * 8;
         ctx.fillRect(85, 360 + bob1, 120, 10);
@@ -978,13 +1003,17 @@
       ctx.closePath();
       ctx.fill();
 
-      // Trunk
+      // Trunk (Twisting S-curve in Level 3+)
       ctx.strokeStyle = '#5a4332';
       ctx.lineWidth = 18;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(cx, baseY);
-      ctx.bezierCurveTo(cx - 25, baseY - 60, cx + 25, baseY - 120, cx - 5, baseY - 175);
+      if (level.twistingCanopy) {
+        ctx.bezierCurveTo(cx - 55, baseY - 55, cx + 65, baseY - 125, cx - 12, baseY - 185);
+      } else {
+        ctx.bezierCurveTo(cx - 25, baseY - 60, cx + 25, baseY - 120, cx - 5, baseY - 175);
+      }
       ctx.stroke();
 
       // Overgrown branches (gently swaying in Level 2+)
