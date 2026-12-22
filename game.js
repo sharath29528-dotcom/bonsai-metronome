@@ -80,14 +80,21 @@
       id: 4,
       name: 'Autumn Gale',
       bpm: 126,
-      targetCuts: 5,
+      targetCuts: 4,
       startingMoves: 10,
+      stormy: true,
+      challenges: [
+        { title: 'Gathering Storm', targetBpm: 98, guide: 'Level 4 (1/4): Stormy Gale — match 98 BPM!' },
+        { title: 'Sudden Gust', targetBpm: 134, guide: 'Level 4 (2/4): Sudden tempo surge to 134 BPM!' },
+        { title: 'Eye of the Gale', targetBpm: 112, guide: 'Level 4 (3/4): Drop to 112 BPM — avoid branch knots!' },
+        { title: 'Thunderous Finale', targetBpm: 146, guide: 'Level 4 (4/4): Final stormy cadence 146 BPM!' },
+      ],
       maxBranches: 7,
       spawnIntervalBeats: 1,
       perfectWindow: 0.11,
       goodWindow: 0.22,
-      skyTop: '#f2dfd0',
-      skyBottom: '#f5efe6',
+      skyTop: '#2a3138',
+      skyBottom: '#4a5259',
       leafColor: '#c2594b',
     },
     {
@@ -249,6 +256,7 @@
       this.particles = [];
       this.ambientLeaves = [];
       this.floatingMotes = [];
+      this.rainDrops = [];
       this.ambientTime = 0;
 
       this.feedbackText = '';
@@ -312,6 +320,15 @@
           r: 1.5 + Math.random() * 2.5,
           speed: 8 + Math.random() * 14,
           phase: Math.random() * Math.PI * 2,
+        });
+      }
+
+      for (let i = 0; i < 65; i++) {
+        this.rainDrops.push({
+          x: Math.random() * LOGICAL_WIDTH,
+          y: Math.random() * LOGICAL_HEIGHT,
+          len: 12 + Math.random() * 14,
+          speed: 380 + Math.random() * 180,
         });
       }
     }
@@ -753,9 +770,13 @@
       if (this.achievementTimer > 0) this.achievementTimer -= dt;
 
       // Branch-knot collision check when sliding in Level 2+
-      const knots = this.currentLevel.twistingCanopy ? [-0.4, 0.3] : [this.branchKnotPos];
+      const knots = this.currentLevel.stormy
+        ? [-0.55, -0.1, 0.45]
+        : this.currentLevel.twistingCanopy
+          ? [-0.4, 0.3]
+          : [this.branchKnotPos];
       if (
-        (this.currentLevel.dualLanes || this.currentLevel.twistingCanopy) &&
+        (this.currentLevel.dualLanes || this.currentLevel.twistingCanopy || this.currentLevel.stormy) &&
         knots.some((k) => Math.abs(this.pendulumPos - k) < 0.045) &&
         Math.abs(this.pendulumVelocity) > 0.4
       ) {
@@ -815,6 +836,17 @@
           m.x = Math.random() * LOGICAL_WIDTH;
         }
       }
+
+      if (this.currentLevel.stormy) {
+        for (const r of this.rainDrops) {
+          r.x -= 90 * dt;
+          r.y += r.speed * dt;
+          if (r.y > LOGICAL_HEIGHT + 20 || r.x < -20) {
+            r.x = Math.random() * (LOGICAL_WIDTH + 100);
+            r.y = -20;
+          }
+        }
+      }
     }
 
     updateParticles(dt) {
@@ -846,6 +878,9 @@
       ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
       this.drawJapaneseGardenBackdrop(ctx);
+      if (level.stormy) {
+        this.drawStormRain(ctx);
+      }
       this.drawFloatingMotes(ctx);
       this.drawBonsai(ctx, level);
       this.drawAmbientLeaves(ctx);
@@ -993,6 +1028,19 @@
       ctx.arc(145, 384, 11, Math.PI, 0);
       ctx.arc(785, 378, 13, Math.PI, 0);
       ctx.fill();
+    }
+
+    drawStormRain(ctx) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(195, 215, 230, 0.35)';
+      ctx.lineWidth = 1.4;
+      for (const r of this.rainDrops) {
+        ctx.beginPath();
+        ctx.moveTo(r.x, r.y);
+        ctx.lineTo(r.x - 4, r.y + r.len);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
     drawFloatingMotes(ctx) {
