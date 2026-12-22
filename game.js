@@ -136,23 +136,44 @@
 
       if (quality === 'MISS') {
         osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(160, now);
-        osc.frequency.linearRampToValueAtTime(95, now + 0.12);
+        osc.frequency.setValueAtTime(150, now);
+        osc.frequency.linearRampToValueAtTime(85, now + 0.14);
         gain.gain.setValueAtTime(0.14, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      } else if (quality.includes('EXACT')) {
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(784, now);
+        osc.frequency.exponentialRampToValueAtTime(1174, now + 0.12);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
       } else {
         osc.type = 'sine';
-        const baseFreq = quality === 'PERFECT' ? 740 : 540;
-        osc.frequency.setValueAtTime(baseFreq, now);
-        osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.45, now + 0.08);
-        gain.gain.setValueAtTime(0.16, now);
+        osc.frequency.setValueAtTime(540, now);
+        osc.frequency.exponentialRampToValueAtTime(760, now + 0.08);
+        gain.gain.setValueAtTime(0.15, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
       }
 
       osc.connect(gain);
       gain.connect(this.ctx.destination);
       osc.start(now);
-      osc.stop(now + 0.15);
+      osc.stop(now + 0.19);
+    }
+
+    playSlideTick() {
+      if (this.muted || !this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(420, now);
+      osc.frequency.exponentialRampToValueAtTime(280, now + 0.02);
+      gain.gain.setValueAtTime(0.04, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.025);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.03);
     }
   }
 
@@ -194,6 +215,7 @@
       this.pendulumTargetPos = 0;
       this.pendulumVelocity = 0;
       this.isDraggingPendulum = false;
+      this.lastSlideSoundPos = 0;
       this.keysDown = new Set();
 
       // Entities & FX
@@ -636,6 +658,11 @@
       this.pendulumPos += (this.pendulumTargetPos - this.pendulumPos) * Math.min(1, dt * 16);
       this.pendulumPos = Math.max(-1, Math.min(1, this.pendulumPos));
 
+      if (Math.abs(this.pendulumPos - this.lastSlideSoundPos) > 0.08) {
+        this.lastSlideSoundPos = this.pendulumPos;
+        this.sound.playSlideTick();
+      }
+
       // Smooth HUD value interpolation
       const lerp = Math.min(1, dt * 10);
       this.displayScore += (this.score - this.displayScore) * lerp;
@@ -774,10 +801,44 @@
       ctx.roundRect(670, 392, 220, 28, 12);
       ctx.fill();
 
-      // Wooden Platforms
+      // Moving Grass Blades along terraces
+      ctx.strokeStyle = 'rgba(76, 124, 68, 0.65)';
+      ctx.lineWidth = 2;
+      for (let gx = 85; gx <= 275; gx += 18) {
+        const sway = Math.sin(this.ambientTime * 2.2 + gx * 0.06) * 4;
+        ctx.beginPath();
+        ctx.moveTo(gx, 400);
+        ctx.quadraticCurveTo(gx + sway * 0.5, 390, gx + sway, 383);
+        ctx.stroke();
+      }
+      for (let gx = 685; gx <= 875; gx += 18) {
+        const sway = Math.sin(this.ambientTime * 2.2 + gx * 0.06) * 4;
+        ctx.beginPath();
+        ctx.moveTo(gx, 394);
+        ctx.quadraticCurveTo(gx + sway * 0.5, 384, gx + sway, 377);
+        ctx.stroke();
+      }
+
+      // Serene Water Pond & Animated Ripples
+      ctx.fillStyle = 'rgba(110, 158, 168, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(LOGICAL_WIDTH / 2, 438, 260, 22, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.lineWidth = 1.2;
+      const rippleR = 24 + ((this.ambientTime * 18) % 45);
+      ctx.beginPath();
+      ctx.ellipse(LOGICAL_WIDTH / 2 - 80, 438, rippleR, rippleR * 0.22, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Glowing Wooden Platforms
+      ctx.save();
+      ctx.shadowColor = 'rgba(212, 163, 89, 0.55)';
+      ctx.shadowBlur = 10 + Math.sin(this.ambientTime * 3) * 4;
       ctx.fillStyle = '#6b4c35';
       ctx.fillRect(105, 390, 140, 10);
       ctx.fillRect(715, 384, 140, 10);
+      ctx.restore();
 
       // Simple Mossy Stone & Bamboo Obstacles
       ctx.fillStyle = '#5a6358';
