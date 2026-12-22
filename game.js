@@ -275,6 +275,12 @@
       this.lastTime = 0;
       this.rafId = null;
       this.bestScore = Number(localStorage.getItem('g0805_best_score') || 0);
+      this.unlockedLevel = Number(localStorage.getItem('g0805_unlocked_level') || 1);
+      try {
+        this.completedLevels = JSON.parse(localStorage.getItem('g0805_completed_levels') || '[]');
+      } catch {
+        this.completedLevels = [];
+      }
 
       this.initAmbientGarden();
       this.initMenuUI();
@@ -374,20 +380,46 @@
       });
 
       // Populate Level Selection Grid
+      this.renderLevelGrid();
+    }
+
+    renderLevelGrid() {
       const levelGrid = document.getElementById('levelGrid');
+      if (!levelGrid) return;
+      levelGrid.innerHTML = '';
+      const diffLabels = ['★☆☆☆☆', '★★☆☆☆', '★★★☆☆', '★★★★☆', '★★★★★'];
+
       LEVELS.forEach((lvl, idx) => {
+        const isUnlocked = lvl.id <= this.unlockedLevel;
+        const isCompleted = this.completedLevels.includes(lvl.id);
         const card = document.createElement('button');
-        card.className = 'level-card';
+        card.className = `level-card${isUnlocked ? '' : ' locked'}`;
+        card.disabled = !isUnlocked;
+
+        const badgeHtml = isCompleted
+          ? '<span class="level-badge-done">✓ Done</span>'
+          : isUnlocked
+            ? ''
+            : '<span class="level-badge-lock">🔒 Locked</span>';
+
         card.innerHTML = `
+          <div class="level-thumb" style="background: linear-gradient(135deg, ${lvl.skyTop}, ${lvl.leafColor});">
+            <span>L${lvl.id}</span>
+            ${badgeHtml}
+          </div>
           <div class="level-num">Level ${lvl.id}</div>
           <div class="level-name">${lvl.name}</div>
-          <div class="level-meta">${lvl.bpm} BPM • ${lvl.targetCuts} Cuts</div>
+          <div class="level-meta">${lvl.bpm} BPM • ${lvl.targetCuts} Targets</div>
+          <div class="level-diff">${diffLabels[idx] || '★★★☆☆'}</div>
         `;
-        card.addEventListener('click', () => {
-          this.sound.init();
-          this.hideAllMenus();
-          this.startNewGame(idx);
-        });
+
+        if (isUnlocked) {
+          card.addEventListener('click', () => {
+            this.sound.init();
+            this.hideAllMenus();
+            this.startNewGame(idx);
+          });
+        }
         levelGrid.appendChild(card);
       });
     }
@@ -711,6 +743,15 @@
           this.bestScore = Math.floor(this.score);
           localStorage.setItem('g0805_best_score', String(this.bestScore));
         }
+        if (!this.completedLevels.includes(this.currentLevel.id)) {
+          this.completedLevels.push(this.currentLevel.id);
+          localStorage.setItem('g0805_completed_levels', JSON.stringify(this.completedLevels));
+        }
+        if (this.currentLevel.id >= this.unlockedLevel && this.currentLevel.id < LEVELS.length) {
+          this.unlockedLevel = this.currentLevel.id + 1;
+          localStorage.setItem('g0805_unlocked_level', String(this.unlockedLevel));
+        }
+        this.renderLevelGrid();
         this.state =
           this.levelIndex === LEVELS.length - 1 ? GameState.VICTORY : GameState.LEVEL_COMPLETE;
       } else if (this.moves <= 0) {

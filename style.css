@@ -277,13 +277,55 @@ kbd {
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 10px;
   cursor: pointer;
-  transition: transform 0.2s ease, border-color 0.2s ease, background-color 0.2s ease;
+  transition: transform 0.25s ease, border-color 0.25s ease, background-color 0.25s ease, opacity 0.25s ease;
 }
 
-.level-card:hover {
-  transform: translateY(-2px);
-  background: rgba(212, 163, 89, 0.12);
+.level-card:hover:not(.locked) {
+  transform: translateY(-3px);
+  background: rgba(212, 163, 89, 0.14);
   border-color: var(--accent-gold);
+}
+
+.level-card.locked {
+  opacity: 0.48;
+  cursor: not-allowed;
+  filter: grayscale(0.45);
+}
+
+.level-thumb {
+  height: 42px;
+  border-radius: 7px;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 10px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #1d231c;
+  box-shadow: inset 0 -10px 16px rgba(0, 0, 0, 0.12);
+}
+
+.level-badge-done {
+  font-size: 0.68rem;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(24, 29, 23, 0.85);
+  color: #8cd16d;
+}
+
+.level-badge-lock {
+  font-size: 0.68rem;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(24, 29, 23, 0.85);
+  color: #d4a359;
+}
+
+.level-diff {
+  font-size: 0.72rem;
+  color: var(--accent-gold);
+  margin-top: 2px;
 }
 
 .level-num {
