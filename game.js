@@ -1695,8 +1695,12 @@
   window.addEventListener('DOMContentLoaded', () => {
     const canvas = document.getElementById('gameCanvas');
     const wrapper = document.getElementById('canvasWrapper');
+    const loader = document.getElementById('loadingScreen');
     if (canvas && wrapper) {
       new BonsaiGame(canvas, wrapper);
+    }
+    if (loader) {
+      setTimeout(() => loader.classList.add('hidden'), 450);
     }
   });
 })();

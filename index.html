@@ -23,6 +23,15 @@
     <div class="canvas-wrapper" id="canvasWrapper">
       <canvas id="gameCanvas" aria-label="G0805: Bonsai Metronome Game Canvas"></canvas>
 
+      <!-- Loading Screen -->
+      <section class="menu-overlay" id="loadingScreen" aria-label="Loading">
+        <div class="menu-card">
+          <div class="menu-badge">G0805</div>
+          <h2 class="menu-title">Bonsai Metronome</h2>
+          <p class="menu-subtitle">Preparing the Zen Garden...</p>
+        </div>
+      </section>
+
       <!-- Premium Main Menu Overlay -->
       <section class="menu-overlay" id="mainMenu" aria-label="Main Menu">
         <div class="menu-card">
@@ -111,6 +120,9 @@
           <p class="about-text">
             <strong>Bonsai Metronome</strong> is a 2D HTML5 rhythm-action experience built with pure HTML, CSS, and Vanilla JavaScript.
             Every sound is synthesized in real time via the Web Audio API, and every leaf, lantern, and branch is rendered live on HTML5 Canvas.
+          </p>
+          <p class="about-text" style="margin-top: 8px; color: #d4a359;">
+            <strong>Credits:</strong> G0805 • Zero-Dependency HTML5 Canvas &amp; Web Audio Engine
           </p>
           <button class="menu-btn back-btn" data-back="mainMenu">← Back to Menu</button>
         </div>
