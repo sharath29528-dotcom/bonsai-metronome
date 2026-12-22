@@ -177,6 +177,10 @@
       this.beatProgress = 0;
       this.beatCount = 0;
       this.lastBeatTriggered = -1;
+      // Start pendulum offset so player slides weight to match target cadence
+      this.pendulumPos = (Math.random() < 0.5 ? -1 : 1) * (0.45 + Math.random() * 0.35);
+      this.pendulumTargetPos = this.pendulumPos;
+      this.pendulumVelocity = 0;
 
       // Sliding Pendulum Weight mechanic (-1.0 left to +1.0 right)
       this.pendulumPos = 0;
@@ -209,6 +213,10 @@
 
     get currentLevel() {
       return LEVELS[this.levelIndex];
+    }
+
+    get platformCadence() {
+      return Math.round(this.currentLevel.bpm + this.pendulumPos * 40);
     }
 
     initAmbientGarden() {
@@ -456,6 +464,10 @@
       this.beatProgress = 0;
       this.beatCount = 0;
       this.lastBeatTriggered = -1;
+      // Start pendulum offset so player slides weight to match target cadence
+      this.pendulumPos = (Math.random() < 0.5 ? -1 : 1) * (0.45 + Math.random() * 0.35);
+      this.pendulumTargetPos = this.pendulumPos;
+      this.pendulumVelocity = 0;
       this.branches = [];
       this.particles = [];
       this.feedbackText = `Level ${this.currentLevel.id}: ${this.currentLevel.name}`;
@@ -485,22 +497,12 @@
     }
 
     attemptPrune() {
-      const now = performance.now();
-      if (this.lastPruneTime > 0) {
-        const intervalSec = (now - this.lastPruneTime) / 1000;
-        if (intervalSec > 0.15 && intervalSec < 2.5) {
-          this.currentCadence = Math.round(60 / intervalSec);
-        }
-      }
-      this.lastPruneTime = now;
+      const cadenceDiff = Math.abs(this.platformCadence - this.currentLevel.bpm);
 
-      const distToBeat = Math.min(this.beatProgress, 1 - this.beatProgress);
-      const level = this.currentLevel;
-
-      if (distToBeat <= level.perfectWindow) {
-        this.registerHit('PERFECT', 150, '#d4a359');
-      } else if (distToBeat <= level.goodWindow) {
-        this.registerHit('GOOD', 80, '#5c8a47');
+      if (cadenceDiff <= 2) {
+        this.registerHit('EXACT MATCH', 200, '#d4a359');
+      } else if (cadenceDiff <= 6) {
+        this.registerHit('CLOSE', 100, '#5c8a47');
       } else {
         this.registerMiss();
       }
@@ -570,7 +572,7 @@
       if (this.state !== GameState.PLAYING) return;
 
       const level = this.currentLevel;
-      this.beatProgress += dt * (level.bpm / 60);
+      this.beatProgress += dt * (this.platformCadence / 60);
 
       if (this.beatProgress >= 1) {
         this.beatProgress -= 1;
@@ -675,6 +677,7 @@
       this.drawParticles(ctx);
 
       if (this.state === GameState.PLAYING || this.state === GameState.PAUSED) {
+        this.drawSwingingPendulum(ctx);
         this.drawPendulumWeight(ctx);
         this.drawMetronomeBar(ctx);
         this.drawHUD(ctx, level);
@@ -830,6 +833,30 @@
       ctx.globalAlpha = 1;
     }
 
+    drawSwingingPendulum(ctx) {
+      const pivotX = LOGICAL_WIDTH / 2;
+      const pivotY = 126;
+      const armLen = 95;
+      const swingAngle = Math.sin(this.beatProgress * Math.PI * 2) * 0.42;
+      const bobX = pivotX + Math.sin(swingAngle) * armLen;
+      const bobY = pivotY + Math.cos(swingAngle) * armLen;
+      const isMatched = Math.abs(this.platformCadence - this.currentLevel.bpm) <= 2;
+
+      ctx.save();
+      ctx.strokeStyle = isMatched ? 'rgba(212, 163, 89, 0.85)' : 'rgba(90, 67, 50, 0.55)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(pivotX, pivotY);
+      ctx.lineTo(bobX, bobY);
+      ctx.stroke();
+
+      ctx.fillStyle = isMatched ? '#d4a359' : '#5a4332';
+      ctx.beginPath();
+      ctx.arc(bobX, bobY, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
     drawPendulumWeight(ctx) {
       const railW = 340;
       const railX = (LOGICAL_WIDTH - railW) / 2;
@@ -904,9 +931,9 @@
       ctx.fillText(`TARGET: ${level.bpm} BPM`, x, y - 10);
 
       ctx.textAlign = 'right';
-      const cadenceText = this.currentCadence > 0 ? `${this.currentCadence} BPM` : '-- BPM';
-      ctx.fillStyle = '#ede8dc';
-      ctx.fillText(`CADENCE: ${cadenceText}`, x + barW, y - 10);
+      const cadenceDiff = Math.abs(this.platformCadence - level.bpm);
+      ctx.fillStyle = cadenceDiff <= 2 ? '#8cd16d' : cadenceDiff <= 6 ? '#d4a359' : '#ede8dc';
+      ctx.fillText(`CADENCE: ${this.platformCadence} BPM`, x + barW, y - 10);
 
       // Metronome Track
       ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
