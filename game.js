@@ -101,8 +101,15 @@
       id: 5,
       name: 'Zen Master',
       bpm: 140,
-      targetCuts: 6,
-      startingMoves: 10,
+      targetCuts: 3,
+      startingMoves: 12,
+      triLanes: true,
+      overgrownCanopy: true,
+      lanes: [
+        { label: 'LANE 1', targetBpm: 108, completed: false },
+        { label: 'LANE 2', targetBpm: 132, completed: false },
+        { label: 'LANE 3', targetBpm: 152, completed: false },
+      ],
       maxBranches: 8,
       spawnIntervalBeats: 1,
       perfectWindow: 0.10,
@@ -225,9 +232,9 @@
       this.cutsCompleted = 0;
       this.challengeIndex = 0;
       this.activeLaneIndex = 0;
-      this.laneStatus = [false, false];
-      this.lanePendulumPos = [-0.55, 0.55];
-      this.laneBeatProgress = [0, 0];
+      this.laneStatus = [false, false, false];
+      this.lanePendulumPos = [-0.55, 0.55, -0.35];
+      this.laneBeatProgress = [0, 0, 0];
       this.cadenceWarningTimer = 0;
       this.challengeTimer = 12;
       this.branchKnotPos = (Math.random() < 0.5 ? -1 : 1) * 0.22;
@@ -282,12 +289,12 @@
 
     get currentChallenge() {
       const lvl = this.currentLevel;
-      if (lvl.dualLanes && lvl.lanes) {
+      if ((lvl.dualLanes || lvl.triLanes) && lvl.lanes) {
         const lane = lvl.lanes[this.activeLaneIndex];
         return {
           title: lane.label,
           targetBpm: lane.targetBpm,
-          guide: `Dual Lanes: Match ${lane.label} (${lane.targetBpm} BPM) • Press TAB or ↑/↓ to switch lanes`,
+          guide: `${lvl.triLanes ? 'Final Arena' : 'Dual Lanes'}: Match ${lane.label} (${lane.targetBpm} BPM) • TAB or ↑/↓ to switch`,
         };
       }
       if (lvl.challenges && lvl.challenges[this.challengeIndex]) {
@@ -405,10 +412,11 @@
           e.preventDefault();
           this.handlePrimaryAction();
         } else if (e.code === 'Tab' || e.code === 'ArrowUp' || e.code === 'ArrowDown') {
-          if (this.state === GameState.PLAYING && this.currentLevel.dualLanes) {
+          if (this.state === GameState.PLAYING && (this.currentLevel.dualLanes || this.currentLevel.triLanes)) {
             e.preventDefault();
             this.lanePendulumPos[this.activeLaneIndex] = this.pendulumPos;
-            this.activeLaneIndex = this.activeLaneIndex === 0 ? 1 : 0;
+            const laneCount = this.currentLevel.lanes.length;
+            this.activeLaneIndex = (this.activeLaneIndex + 1) % laneCount;
             this.pendulumPos = this.lanePendulumPos[this.activeLaneIndex];
             this.pendulumTargetPos = this.pendulumPos;
             this.cadenceWarningTimer = 0.75;
@@ -566,9 +574,9 @@
       this.cutsCompleted = 0;
       this.challengeIndex = 0;
       this.activeLaneIndex = 0;
-      this.laneStatus = [false, false];
-      this.lanePendulumPos = [-0.55, 0.55];
-      this.laneBeatProgress = [0, 0];
+      this.laneStatus = [false, false, false];
+      this.lanePendulumPos = [-0.55, 0.55, -0.35];
+      this.laneBeatProgress = [0, 0, 0];
       this.cadenceWarningTimer = 0;
       this.challengeTimer = 12;
       this.branchKnotPos = (Math.random() < 0.5 ? -1 : 1) * 0.22;
@@ -611,7 +619,8 @@
     }
 
     attemptPrune() {
-      if (this.currentLevel.dualLanes && this.laneStatus[this.activeLaneIndex]) {
+      const isMultiLane = this.currentLevel.dualLanes || this.currentLevel.triLanes;
+      if (isMultiLane && this.laneStatus[this.activeLaneIndex]) {
         this.feedbackText = 'LANE ALREADY MATCHED — SWITCH LANES';
         this.feedbackColor = '#d4a359';
         this.feedbackTimer = 0.8;
@@ -627,20 +636,28 @@
         this.moves += 1;
         this.comboGlowTimer = 0.8;
         const comboBonus = this.combo >= 1 ? this.combo * 50 : 0;
-        if (this.currentLevel.dualLanes) {
+        if (isMultiLane) {
           this.laneStatus[this.activeLaneIndex] = true;
-          if (!this.laneStatus[0] || !this.laneStatus[1]) {
-            this.activeLaneIndex = this.activeLaneIndex === 0 ? 1 : 0;
+          const nextOpen = this.currentLevel.lanes.findIndex((_, i) => !this.laneStatus[i]);
+          if (nextOpen !== -1) {
+            this.lanePendulumPos[this.activeLaneIndex] = this.pendulumPos;
+            this.activeLaneIndex = nextOpen;
+            this.pendulumPos = this.lanePendulumPos[nextOpen];
+            this.pendulumTargetPos = this.pendulumPos;
           }
         }
         this.registerHit(`EXACT MATCH! +1 Move${comboBonus > 0 ? ` (+${comboBonus})` : ''}`, 200 + comboBonus, '#d4a359');
         this.checkComboAchievements();
       } else if (cadenceDiff <= 6) {
         this.moves = Math.max(0, this.moves - 1);
-        if (this.currentLevel.dualLanes) {
+        if (isMultiLane) {
           this.laneStatus[this.activeLaneIndex] = true;
-          if (!this.laneStatus[0] || !this.laneStatus[1]) {
-            this.activeLaneIndex = this.activeLaneIndex === 0 ? 1 : 0;
+          const nextOpen = this.currentLevel.lanes.findIndex((_, i) => !this.laneStatus[i]);
+          if (nextOpen !== -1) {
+            this.lanePendulumPos[this.activeLaneIndex] = this.pendulumPos;
+            this.activeLaneIndex = nextOpen;
+            this.pendulumPos = this.lanePendulumPos[nextOpen];
+            this.pendulumTargetPos = this.pendulumPos;
           }
         }
         this.registerHit('CLOSE (-1 Move)', 100, '#5c8a47');
@@ -741,7 +758,7 @@
       const level = this.currentLevel;
       this.beatProgress += dt * (this.platformCadence / 60);
 
-      if (level.dualLanes && level.lanes) {
+      if ((level.dualLanes || level.triLanes) && level.lanes) {
         level.lanes.forEach((lane, idx) => {
           const pos = idx === this.activeLaneIndex ? this.pendulumPos : this.lanePendulumPos[idx];
           const bpm = Math.round(lane.targetBpm + pos * 40);
@@ -1229,10 +1246,11 @@
     }
 
     drawMetronomeBar(ctx) {
-      if (this.currentLevel.dualLanes && this.currentLevel.lanes) {
-        const laneW = 210;
-        const gap = 24;
-        const startX = (LOGICAL_WIDTH - (laneW * 2 + gap)) / 2;
+      if ((this.currentLevel.dualLanes || this.currentLevel.triLanes) && this.currentLevel.lanes) {
+        const count = this.currentLevel.lanes.length;
+        const laneW = count === 3 ? 165 : 210;
+        const gap = count === 3 ? 18 : 24;
+        const startX = (LOGICAL_WIDTH - (laneW * count + gap * (count - 1))) / 2;
         const y = LOGICAL_HEIGHT - 52;
 
         this.currentLevel.lanes.forEach((lane, idx) => {
