@@ -364,10 +364,17 @@ kbd {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 12px 14px;
+  padding: 10px 14px;
+  margin-bottom: 8px;
   background: rgba(255, 255, 255, 0.05);
   border-radius: 10px;
   font-size: 0.9rem;
+}
+
+.setting-row input[type="range"] {
+  width: 120px;
+  accent-color: var(--accent-gold);
+  cursor: pointer;
 }
 
 .toggle-btn {

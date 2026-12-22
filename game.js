@@ -124,6 +124,13 @@
     constructor() {
       this.ctx = null;
       this.muted = false;
+      this.musicMuted = false;
+      this.sfxVolume = 0.8;
+      this.musicVolume = 0.45;
+      this.sfxGain = null;
+      this.musicGain = null;
+      this.bgmTimer = null;
+      this.bgmStep = 0;
     }
 
     init() {
@@ -131,11 +138,66 @@
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (AudioCtx) {
           this.ctx = new AudioCtx();
+          this.sfxGain = this.ctx.createGain();
+          this.musicGain = this.ctx.createGain();
+          this.sfxGain.connect(this.ctx.destination);
+          this.musicGain.connect(this.ctx.destination);
+          this.updateGains();
+          this.startBgm();
         }
       }
       if (this.ctx && this.ctx.state === 'suspended') {
         this.ctx.resume();
       }
+    }
+
+    updateGains() {
+      if (!this.ctx) return;
+      this.sfxGain.gain.setValueAtTime(this.muted ? 0 : this.sfxVolume, this.ctx.currentTime);
+      this.musicGain.gain.setValueAtTime(this.musicMuted ? 0 : this.musicVolume, this.ctx.currentTime);
+    }
+
+    startBgm() {
+      if (this.bgmTimer || !this.ctx) return;
+      // Japanese Yo Pentatonic scale (D4, E4, G4, A4, B4, D5)
+      const scale = [293.66, 329.63, 392.0, 440.0, 493.88, 587.33];
+      const pattern = [0, 2, 3, 5, 4, 2, 1, 3];
+      this.bgmTimer = setInterval(() => {
+        if (this.musicMuted || !this.ctx || this.ctx.state !== 'running') return;
+        const now = this.ctx.currentTime;
+        const freq = scale[pattern[this.bgmStep % pattern.length]];
+        this.bgmStep += 1;
+
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.12, now + 0.06);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 1.1);
+        osc.connect(gain);
+        gain.connect(this.musicGain);
+        osc.start(now);
+        osc.stop(now + 1.15);
+      }, 950);
+    }
+
+    playVictoryMusic() {
+      if (this.musicMuted || !this.ctx) return;
+      const notes = [293.66, 392.0, 440.0, 587.33, 783.99];
+      notes.forEach((freq, i) => {
+        const now = this.ctx.currentTime + i * 0.14;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.65);
+        osc.connect(gain);
+        gain.connect(this.musicGain);
+        osc.start(now);
+        osc.stop(now + 0.7);
+      });
     }
 
     playTick(isAccent = false) {
@@ -152,7 +214,7 @@
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
 
       osc.connect(gain);
-      gain.connect(this.ctx.destination);
+      gain.connect(this.sfxGain || this.ctx.destination);
       osc.start(now);
       osc.stop(now + 0.055);
     }
@@ -184,7 +246,7 @@
       }
 
       osc.connect(gain);
-      gain.connect(this.ctx.destination);
+      gain.connect(this.sfxGain || this.ctx.destination);
       osc.start(now);
       osc.stop(now + 0.19);
     }
@@ -200,7 +262,7 @@
       gain.gain.setValueAtTime(0.04, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.025);
       osc.connect(gain);
-      gain.connect(this.ctx.destination);
+      gain.connect(this.sfxGain || this.ctx.destination);
       osc.start(now);
       osc.stop(now + 0.03);
     }
@@ -375,9 +437,36 @@
       const muteBtn = document.getElementById('btnToggleMute');
       muteBtn.addEventListener('click', () => {
         this.sound.muted = !this.sound.muted;
+        this.sound.updateGains();
         muteBtn.textContent = this.sound.muted ? 'Sound: OFF' : 'Sound: ON';
         muteBtn.classList.toggle('muted', this.sound.muted);
       });
+
+      const musicBtn = document.getElementById('btnToggleMusic');
+      if (musicBtn) {
+        musicBtn.addEventListener('click', () => {
+          this.sound.musicMuted = !this.sound.musicMuted;
+          this.sound.updateGains();
+          musicBtn.textContent = this.sound.musicMuted ? 'Music: OFF' : 'Music: ON';
+          musicBtn.classList.toggle('muted', this.sound.musicMuted);
+        });
+      }
+
+      const sfxSlider = document.getElementById('sliderSfxVol');
+      if (sfxSlider) {
+        sfxSlider.addEventListener('input', (e) => {
+          this.sound.sfxVolume = Number(e.target.value) / 100;
+          this.sound.updateGains();
+        });
+      }
+
+      const musicSlider = document.getElementById('sliderMusicVol');
+      if (musicSlider) {
+        musicSlider.addEventListener('input', (e) => {
+          this.sound.musicVolume = Number(e.target.value) / 100;
+          this.sound.updateGains();
+        });
+      }
 
       // Populate Level Selection Grid
       this.renderLevelGrid();
@@ -752,8 +841,12 @@
           localStorage.setItem('g0805_unlocked_level', String(this.unlockedLevel));
         }
         this.renderLevelGrid();
-        this.state =
-          this.levelIndex === LEVELS.length - 1 ? GameState.VICTORY : GameState.LEVEL_COMPLETE;
+        if (this.levelIndex === LEVELS.length - 1) {
+          this.sound.playVictoryMusic();
+          this.state = GameState.VICTORY;
+        } else {
+          this.state = GameState.LEVEL_COMPLETE;
+        }
       } else if (this.moves <= 0) {
         this.state = GameState.GAME_OVER;
       }

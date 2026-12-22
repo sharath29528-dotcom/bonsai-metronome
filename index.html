@@ -77,8 +77,20 @@
         <div class="menu-card">
           <h3 class="panel-title">Settings</h3>
           <div class="setting-row">
-            <span>Metronome &amp; SFX Audio</span>
+            <span>SFX &amp; Metronome</span>
             <button class="toggle-btn" id="btnToggleMute">Sound: ON</button>
+          </div>
+          <div class="setting-row">
+            <span>SFX Volume</span>
+            <input type="range" id="sliderSfxVol" min="0" max="100" value="80" />
+          </div>
+          <div class="setting-row">
+            <span>Zen Background Music</span>
+            <button class="toggle-btn" id="btnToggleMusic">Music: ON</button>
+          </div>
+          <div class="setting-row">
+            <span>Music Volume</span>
+            <input type="range" id="sliderMusicVol" min="0" max="100" value="45" />
           </div>
           <p class="setting-note">Tip: You can also press <kbd>M</kbd> anytime during gameplay to mute.</p>
           <button class="menu-btn back-btn" data-back="mainMenu">← Back to Menu</button>
