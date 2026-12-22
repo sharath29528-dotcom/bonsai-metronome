@@ -22,6 +22,80 @@
 
     <div class="canvas-wrapper" id="canvasWrapper">
       <canvas id="gameCanvas" aria-label="G0805: Bonsai Metronome Game Canvas"></canvas>
+
+      <!-- Premium Main Menu Overlay -->
+      <section class="menu-overlay" id="mainMenu" aria-label="Main Menu">
+        <div class="menu-card">
+          <div class="menu-badge">ZEN RHYTHM ACTION</div>
+          <h2 class="menu-title">Bonsai Metronome</h2>
+          <p class="menu-subtitle">Shape the living tree in harmony with the beat</p>
+
+          <nav class="menu-nav" aria-label="Primary Menu">
+            <button class="menu-btn primary" id="btnPlay">
+              <span class="btn-label">Play</span>
+              <span class="btn-arrow">→</span>
+            </button>
+            <button class="menu-btn" id="btnLevels">
+              <span class="btn-label">Level Selection</span>
+            </button>
+            <button class="menu-btn" id="btnHowTo">
+              <span class="btn-label">How to Play</span>
+            </button>
+            <div class="menu-row">
+              <button class="menu-btn secondary" id="btnSettings">Settings</button>
+              <button class="menu-btn secondary" id="btnAbout">About</button>
+            </div>
+          </nav>
+        </div>
+      </section>
+
+      <!-- Sub-panel: Level Selection -->
+      <section class="menu-overlay hidden" id="panelLevels" aria-label="Level Selection">
+        <div class="menu-card wide">
+          <h3 class="panel-title">Select a Garden</h3>
+          <div class="level-grid" id="levelGrid"></div>
+          <button class="menu-btn back-btn" data-back="mainMenu">← Back to Menu</button>
+        </div>
+      </section>
+
+      <!-- Sub-panel: How to Play -->
+      <section class="menu-overlay hidden" id="panelHowTo" aria-label="How to Play">
+        <div class="menu-card">
+          <h3 class="panel-title">How to Play</h3>
+          <ul class="info-list">
+            <li><strong>Listen &amp; Watch:</strong> Follow the metronome pulse at the bottom of the garden.</li>
+            <li><strong>Prune on Beat:</strong> Press <kbd>Space</kbd> or <strong>Click</strong> when the marker aligns with the golden center zone.</li>
+            <li><strong>Build Combos:</strong> <em>Perfect</em> and <em>Good</em> cuts increase your score multiplier and restore Serenity.</li>
+            <li><strong>Stay Calm:</strong> Off-beat cuts drain Serenity. Complete all 5 levels to become a Zen Master.</li>
+          </ul>
+          <button class="menu-btn back-btn" data-back="mainMenu">← Back to Menu</button>
+        </div>
+      </section>
+
+      <!-- Sub-panel: Settings -->
+      <section class="menu-overlay hidden" id="panelSettings" aria-label="Settings">
+        <div class="menu-card">
+          <h3 class="panel-title">Settings</h3>
+          <div class="setting-row">
+            <span>Metronome &amp; SFX Audio</span>
+            <button class="toggle-btn" id="btnToggleMute">Sound: ON</button>
+          </div>
+          <p class="setting-note">Tip: You can also press <kbd>M</kbd> anytime during gameplay to mute.</p>
+          <button class="menu-btn back-btn" data-back="mainMenu">← Back to Menu</button>
+        </div>
+      </section>
+
+      <!-- Sub-panel: About -->
+      <section class="menu-overlay hidden" id="panelAbout" aria-label="About">
+        <div class="menu-card">
+          <h3 class="panel-title">About G0805</h3>
+          <p class="about-text">
+            <strong>Bonsai Metronome</strong> is a 2D HTML5 rhythm-action experience built with pure HTML, CSS, and Vanilla JavaScript.
+            Every sound is synthesized in real time via the Web Audio API, and every leaf, lantern, and branch is rendered live on HTML5 Canvas.
+          </p>
+          <button class="menu-btn back-btn" data-back="mainMenu">← Back to Menu</button>
+        </div>
+      </section>
     </div>
   </main>
 

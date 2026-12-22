@@ -1,16 +1,14 @@
 /**
  * G0805: Bonsai Metronome
- * 2D HTML5 Canvas Action-Rhythm Foundation
+ * 2D HTML5 Canvas Action-Rhythm Foundation with Animated Japanese Garden Menu
  */
 
 (() => {
   'use strict';
 
-  // Logical canvas dimensions (16:9 aspect ratio)
   const LOGICAL_WIDTH = 960;
   const LOGICAL_HEIGHT = 540;
 
-  // Game States
   const GameState = Object.freeze({
     TITLE: 'TITLE',
     PLAYING: 'PLAYING',
@@ -20,7 +18,6 @@
     VICTORY: 'VICTORY',
   });
 
-  // Five-Level Progression Configuration
   const LEVELS = [
     {
       id: 1,
@@ -31,7 +28,7 @@
       spawnIntervalBeats: 2,
       perfectWindow: 0.14,
       goodWindow: 0.28,
-      skyTop: '#e9f0e4',
+      skyTop: '#dfe9dc',
       skyBottom: '#f4efe6',
       leafColor: '#5c8a47',
     },
@@ -44,7 +41,7 @@
       spawnIntervalBeats: 2,
       perfectWindow: 0.13,
       goodWindow: 0.26,
-      skyTop: '#dfece7',
+      skyTop: '#d7e8e2',
       skyBottom: '#f2efe4',
       leafColor: '#4c7c44',
     },
@@ -57,7 +54,7 @@
       spawnIntervalBeats: 1,
       perfectWindow: 0.12,
       goodWindow: 0.24,
-      skyTop: '#e4e8ec',
+      skyTop: '#dde3e8',
       skyBottom: '#f0ece1',
       leafColor: '#3f6e40',
     },
@@ -70,7 +67,7 @@
       spawnIntervalBeats: 1,
       perfectWindow: 0.11,
       goodWindow: 0.22,
-      skyTop: '#f2e4d8',
+      skyTop: '#f2dfd0',
       skyBottom: '#f5efe6',
       leafColor: '#c2594b',
     },
@@ -83,13 +80,12 @@
       spawnIntervalBeats: 1,
       perfectWindow: 0.10,
       goodWindow: 0.20,
-      skyTop: '#e6e0ec',
+      skyTop: '#e3dce9',
       skyBottom: '#f4efe6',
       leafColor: '#b8843b',
     },
   ];
 
-  // Lightweight Web Audio Synthesizer for Metronome & Pruning SFX
   class SoundEngine {
     constructor() {
       this.ctx = null;
@@ -173,22 +169,27 @@
       this.cutsCompleted = 0;
 
       // Metronome timing
-      this.beatProgress = 0; // 0.0 to 1.0 within current beat
+      this.beatProgress = 0;
       this.beatCount = 0;
       this.lastBeatTriggered = -1;
 
       // Entities & FX
       this.branches = [];
       this.particles = [];
+      this.ambientLeaves = [];
+      this.floatingMotes = [];
+      this.ambientTime = 0;
+
       this.feedbackText = '';
       this.feedbackColor = '#2c3528';
       this.feedbackTimer = 0;
       this.shakeTimer = 0;
 
-      // Loop timing
       this.lastTime = 0;
       this.rafId = null;
 
+      this.initAmbientGarden();
+      this.initMenuUI();
       this.bindEvents();
       this.resizeCanvas();
       this.startLoop();
@@ -198,24 +199,124 @@
       return LEVELS[this.levelIndex];
     }
 
+    initAmbientGarden() {
+      for (let i = 0; i < 22; i++) {
+        this.ambientLeaves.push({
+          x: Math.random() * LOGICAL_WIDTH,
+          y: Math.random() * LOGICAL_HEIGHT,
+          vx: -18 - Math.random() * 24,
+          vy: 22 + Math.random() * 28,
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 2.2,
+          size: 5 + Math.random() * 5,
+          color: Math.random() < 0.35 ? '#d4848a' : '#6a9654',
+        });
+      }
+
+      for (let i = 0; i < 28; i++) {
+        this.floatingMotes.push({
+          x: Math.random() * LOGICAL_WIDTH,
+          y: Math.random() * LOGICAL_HEIGHT,
+          r: 1.5 + Math.random() * 2.5,
+          speed: 8 + Math.random() * 14,
+          phase: Math.random() * Math.PI * 2,
+        });
+      }
+    }
+
+    initMenuUI() {
+      this.mainMenuEl = document.getElementById('mainMenu');
+      this.panels = {
+        mainMenu: this.mainMenuEl,
+        panelLevels: document.getElementById('panelLevels'),
+        panelHowTo: document.getElementById('panelHowTo'),
+        panelSettings: document.getElementById('panelSettings'),
+        panelAbout: document.getElementById('panelAbout'),
+      };
+
+      document.getElementById('btnPlay').addEventListener('click', () => {
+        this.sound.init();
+        this.hideAllMenus();
+        this.startNewGame(0);
+      });
+
+      document.getElementById('btnLevels').addEventListener('click', () => this.showPanel('panelLevels'));
+      document.getElementById('btnHowTo').addEventListener('click', () => this.showPanel('panelHowTo'));
+      document.getElementById('btnSettings').addEventListener('click', () => this.showPanel('panelSettings'));
+      document.getElementById('btnAbout').addEventListener('click', () => this.showPanel('panelAbout'));
+
+      document.querySelectorAll('.back-btn').forEach((btn) => {
+        btn.addEventListener('click', () => this.showPanel(btn.dataset.back));
+      });
+
+      const muteBtn = document.getElementById('btnToggleMute');
+      muteBtn.addEventListener('click', () => {
+        this.sound.muted = !this.sound.muted;
+        muteBtn.textContent = this.sound.muted ? 'Sound: OFF' : 'Sound: ON';
+        muteBtn.classList.toggle('muted', this.sound.muted);
+      });
+
+      // Populate Level Selection Grid
+      const levelGrid = document.getElementById('levelGrid');
+      LEVELS.forEach((lvl, idx) => {
+        const card = document.createElement('button');
+        card.className = 'level-card';
+        card.innerHTML = `
+          <div class="level-num">Level ${lvl.id}</div>
+          <div class="level-name">${lvl.name}</div>
+          <div class="level-meta">${lvl.bpm} BPM • ${lvl.targetCuts} Cuts</div>
+        `;
+        card.addEventListener('click', () => {
+          this.sound.init();
+          this.hideAllMenus();
+          this.startNewGame(idx);
+        });
+        levelGrid.appendChild(card);
+      });
+    }
+
+    showPanel(panelId) {
+      Object.entries(this.panels).forEach(([id, el]) => {
+        el.classList.toggle('hidden', id !== panelId);
+      });
+    }
+
+    hideAllMenus() {
+      Object.values(this.panels).forEach((el) => el.classList.add('hidden'));
+    }
+
     bindEvents() {
       window.addEventListener('resize', () => this.resizeCanvas());
 
       window.addEventListener('keydown', (e) => {
         if (e.code === 'Space') {
+          if (this.state === GameState.TITLE) return; // Menu buttons handle start
           e.preventDefault();
           this.handlePrimaryAction();
         } else if (e.code === 'KeyP') {
           this.togglePause();
         } else if (e.code === 'KeyM') {
           this.sound.muted = !this.sound.muted;
+          const muteBtn = document.getElementById('btnToggleMute');
+          if (muteBtn) {
+            muteBtn.textContent = this.sound.muted ? 'Sound: OFF' : 'Sound: ON';
+            muteBtn.classList.toggle('muted', this.sound.muted);
+          }
+        } else if (e.code === 'Escape' && this.state !== GameState.TITLE) {
+          this.returnToMainMenu();
         }
       });
 
       this.canvas.addEventListener('pointerdown', (e) => {
+        if (this.state === GameState.TITLE) return;
         e.preventDefault();
         this.handlePrimaryAction();
       });
+    }
+
+    returnToMainMenu() {
+      this.state = GameState.TITLE;
+      this.showPanel('mainMenu');
     }
 
     resizeCanvas() {
@@ -264,9 +365,6 @@
       this.sound.init();
 
       switch (this.state) {
-        case GameState.TITLE:
-          this.startNewGame();
-          break;
         case GameState.PLAYING:
           this.attemptPrune();
           break;
@@ -278,13 +376,13 @@
           break;
         case GameState.GAME_OVER:
         case GameState.VICTORY:
-          this.startNewGame();
+          this.returnToMainMenu();
           break;
       }
     }
 
-    startNewGame() {
-      this.levelIndex = 0;
+    startNewGame(startLevelIdx = 0) {
+      this.levelIndex = startLevelIdx;
       this.score = 0;
       this.combo = 0;
       this.maxCombo = 0;
@@ -303,8 +401,6 @@
       this.feedbackText = `Level ${this.currentLevel.id}: ${this.currentLevel.name}`;
       this.feedbackColor = '#4c7c44';
       this.feedbackTimer = 1.4;
-
-      // Spawn initial branch
       this.spawnBranch();
     }
 
@@ -325,17 +421,10 @@
       const yOffset = -70 - Math.random() * 110;
       const length = 55 + Math.random() * 45;
 
-      this.branches.push({
-        side,
-        angle,
-        yOffset,
-        length,
-        growth: 0,
-      });
+      this.branches.push({ side, angle, yOffset, length, growth: 0 });
     }
 
     attemptPrune() {
-      // Distance to nearest beat (0.0 or 1.0)
       const distToBeat = Math.min(this.beatProgress, 1 - this.beatProgress);
       const level = this.currentLevel;
 
@@ -360,7 +449,6 @@
       this.feedbackColor = color;
       this.feedbackTimer = 0.65;
 
-      // Remove oldest overgrown branch and spawn particles
       if (this.branches.length > 0) {
         const pruned = this.branches.shift();
         this.spawnLeafParticles(
@@ -371,11 +459,8 @@
       }
 
       if (this.cutsCompleted >= this.currentLevel.targetCuts) {
-        if (this.levelIndex === LEVELS.length - 1) {
-          this.state = GameState.VICTORY;
-        } else {
-          this.state = GameState.LEVEL_COMPLETE;
-        }
+        this.state =
+          this.levelIndex === LEVELS.length - 1 ? GameState.VICTORY : GameState.LEVEL_COMPLETE;
       }
     }
 
@@ -409,21 +494,20 @@
     }
 
     update(dt) {
-      if (this.state !== GameState.PLAYING) {
-        this.updateParticles(dt);
-        return;
-      }
+      this.ambientTime += dt;
+      this.updateAmbientGarden(dt);
+      this.updateParticles(dt);
+
+      if (this.state !== GameState.PLAYING) return;
 
       const level = this.currentLevel;
-      const beatsPerSecond = level.bpm / 60;
-      this.beatProgress += dt * beatsPerSecond;
+      this.beatProgress += dt * (level.bpm / 60);
 
       if (this.beatProgress >= 1) {
         this.beatProgress -= 1;
         this.beatCount += 1;
       }
 
-      // Trigger metronome tick & branch spawn on beat boundary
       if (this.beatCount !== this.lastBeatTriggered) {
         this.lastBeatTriggered = this.beatCount;
         this.sound.playTick(this.beatCount % 4 === 0);
@@ -433,15 +517,34 @@
         }
       }
 
-      // Grow branches smoothly
       for (const b of this.branches) {
         b.growth = Math.min(1, b.growth + dt * 2.5);
       }
 
       if (this.feedbackTimer > 0) this.feedbackTimer -= dt;
       if (this.shakeTimer > 0) this.shakeTimer -= dt;
+    }
 
-      this.updateParticles(dt);
+    updateAmbientGarden(dt) {
+      for (const leaf of this.ambientLeaves) {
+        leaf.x += (leaf.vx + Math.sin(this.ambientTime * 1.5 + leaf.y * 0.02) * 12) * dt;
+        leaf.y += leaf.vy * dt;
+        leaf.rot += leaf.vRot * dt;
+
+        if (leaf.y > LOGICAL_HEIGHT + 20 || leaf.x < -20) {
+          leaf.x = Math.random() * (LOGICAL_WIDTH + 120);
+          leaf.y = -15;
+        }
+      }
+
+      for (const m of this.floatingMotes) {
+        m.y -= m.speed * dt;
+        m.x += Math.sin(this.ambientTime + m.phase) * 8 * dt;
+        if (m.y < -10) {
+          m.y = LOGICAL_HEIGHT + 10;
+          m.x = Math.random() * LOGICAL_WIDTH;
+        }
+      }
     }
 
     updateParticles(dt) {
@@ -449,11 +552,9 @@
         const p = this.particles[i];
         p.x += p.vx * dt;
         p.y += p.vy * dt;
-        p.vy += 180 * dt; // gravity
+        p.vy += 180 * dt;
         p.life -= dt;
-        if (p.life <= 0) {
-          this.particles.splice(i, 1);
-        }
+        if (p.life <= 0) this.particles.splice(i, 1);
       }
     }
 
@@ -467,21 +568,17 @@
         ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
       }
 
-      // Background gradient
+      // Sky gradient
       const bgGrad = ctx.createLinearGradient(0, 0, 0, LOGICAL_HEIGHT);
       bgGrad.addColorStop(0, level.skyTop);
       bgGrad.addColorStop(1, level.skyBottom);
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT);
 
-      // Subtle Zen sun/moon circle
-      ctx.fillStyle = 'rgba(212, 163, 89, 0.14)';
-      ctx.beginPath();
-      ctx.arc(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT * 0.42, 150, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Draw Bonsai & Metronome
+      this.drawJapaneseGardenBackdrop(ctx);
+      this.drawFloatingMotes(ctx);
       this.drawBonsai(ctx, level);
+      this.drawAmbientLeaves(ctx);
       this.drawParticles(ctx);
 
       if (this.state === GameState.PLAYING || this.state === GameState.PAUSED) {
@@ -491,21 +588,97 @@
 
       ctx.restore();
 
-      // Draw state overlays
-      if (this.state !== GameState.PLAYING) {
+      if (
+        this.state === GameState.PAUSED ||
+        this.state === GameState.LEVEL_COMPLETE ||
+        this.state === GameState.GAME_OVER ||
+        this.state === GameState.VICTORY
+      ) {
         this.drawOverlay(ctx);
+      }
+    }
+
+    drawJapaneseGardenBackdrop(ctx) {
+      // Warm sun/moon
+      ctx.fillStyle = 'rgba(212, 163, 89, 0.2)';
+      ctx.beginPath();
+      ctx.arc(LOGICAL_WIDTH / 2, LOGICAL_HEIGHT * 0.38, 145, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Distant misty mountains
+      ctx.fillStyle = 'rgba(116, 134, 118, 0.28)';
+      ctx.beginPath();
+      ctx.moveTo(0, 390);
+      ctx.quadraticCurveTo(180, 260, 380, 360);
+      ctx.quadraticCurveTo(610, 230, 820, 350);
+      ctx.lineTo(LOGICAL_WIDTH, 320);
+      ctx.lineTo(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      ctx.lineTo(0, LOGICAL_HEIGHT);
+      ctx.closePath();
+      ctx.fill();
+
+      // Midground garden hill
+      ctx.fillStyle = 'rgba(84, 108, 78, 0.25)';
+      ctx.beginPath();
+      ctx.moveTo(0, 420);
+      ctx.quadraticCurveTo(280, 370, 520, 415);
+      ctx.quadraticCurveTo(760, 385, LOGICAL_WIDTH, 425);
+      ctx.lineTo(LOGICAL_WIDTH, LOGICAL_HEIGHT);
+      ctx.lineTo(0, LOGICAL_HEIGHT);
+      ctx.closePath();
+      ctx.fill();
+
+      // Distant Torii Gate silhouette (left)
+      ctx.fillStyle = 'rgba(155, 72, 62, 0.35)';
+      ctx.fillRect(118, 305, 8, 75);
+      ctx.fillRect(164, 305, 8, 75);
+      ctx.fillRect(106, 300, 78, 8);
+      ctx.fillRect(114, 318, 62, 5);
+
+      // Stone Lantern (Tōrō) silhouette (right)
+      ctx.fillStyle = 'rgba(78, 86, 76, 0.35)';
+      ctx.fillRect(810, 338, 12, 46);
+      ctx.fillRect(802, 322, 28, 16);
+      ctx.beginPath();
+      ctx.moveTo(796, 322);
+      ctx.lineTo(816, 306);
+      ctx.lineTo(836, 322);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    drawFloatingMotes(ctx) {
+      ctx.fillStyle = 'rgba(212, 163, 89, 0.45)';
+      for (const m of this.floatingMotes) {
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    drawAmbientLeaves(ctx) {
+      for (const leaf of this.ambientLeaves) {
+        ctx.save();
+        ctx.translate(leaf.x, leaf.y);
+        ctx.rotate(leaf.rot);
+        ctx.fillStyle = leaf.color;
+        ctx.globalAlpha = 0.72;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, leaf.size, leaf.size * 0.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
       }
     }
 
     drawBonsai(ctx, level) {
       const cx = LOGICAL_WIDTH / 2;
-      const baseY = LOGICAL_HEIGHT * 0.72;
+      const baseY = LOGICAL_HEIGHT * 0.74;
 
-      // Table / Stand
+      // Wooden stand
       ctx.fillStyle = '#3b2f26';
       ctx.fillRect(cx - 140, baseY + 34, 280, 14);
 
-      // Ceramic Pot
+      // Ceramic pot
       ctx.fillStyle = '#4a5548';
       ctx.beginPath();
       ctx.moveTo(cx - 95, baseY);
@@ -524,7 +697,7 @@
       ctx.bezierCurveTo(cx - 25, baseY - 60, cx + 25, baseY - 120, cx - 5, baseY - 175);
       ctx.stroke();
 
-      // Overgrown Branches to Prune
+      // Overgrown branches
       for (const b of this.branches) {
         const startY = baseY + b.yOffset;
         const endX = cx + Math.sin(b.angle) * b.length * b.growth;
@@ -543,7 +716,7 @@
         ctx.fill();
       }
 
-      // Main Canopy
+      // Main canopy
       ctx.fillStyle = level.leafColor;
       ctx.beginPath();
       ctx.arc(cx - 5, baseY - 185, 48, 0, Math.PI * 2);
@@ -569,16 +742,13 @@
       const x = (LOGICAL_WIDTH - barW) / 2;
       const y = LOGICAL_HEIGHT - 54;
 
-      // Track
       ctx.fillStyle = 'rgba(31, 36, 30, 0.18)';
       ctx.fillRect(x, y, barW, barH);
 
-      // Center Beat Target Zone
       const targetW = 36;
       ctx.fillStyle = 'rgba(212, 163, 89, 0.45)';
       ctx.fillRect(LOGICAL_WIDTH / 2 - targetW / 2, y - 4, targetW, barH + 8);
 
-      // Moving Beat Marker (oscillates toward center on beat)
       const pulse = Math.sin(this.beatProgress * Math.PI);
       const markerX = x + this.beatProgress * barW;
       ctx.fillStyle = '#2c3528';
@@ -598,7 +768,6 @@
       ctx.fillText(`Score: ${Math.floor(this.score)}`, LOGICAL_WIDTH - 24, 34);
       ctx.fillText(`Combo: ${this.combo}x`, LOGICAL_WIDTH - 24, 58);
 
-      // Serenity Bar
       const sBarW = 160;
       const sBarX = LOGICAL_WIDTH - 24 - sBarW;
       ctx.fillStyle = 'rgba(44, 53, 40, 0.2)';
@@ -606,7 +775,6 @@
       ctx.fillStyle = this.serenity > 35 ? '#5c8a47' : '#c2594b';
       ctx.fillRect(sBarX, 70, (sBarW * this.serenity) / 100, 10);
 
-      // Feedback popup
       if (this.feedbackTimer > 0) {
         ctx.save();
         ctx.globalAlpha = Math.min(1, this.feedbackTimer * 2);
@@ -630,14 +798,9 @@
       let prompt = 'Press SPACE or CLICK to continue';
 
       switch (this.state) {
-        case GameState.TITLE:
-          title = 'G0805: Bonsai Metronome';
-          subtitle = 'Prune overgrown branches in rhythm across 5 serene levels.';
-          prompt = 'Press SPACE or CLICK to Start';
-          break;
         case GameState.PAUSED:
           title = 'Paused';
-          subtitle = `Level ${this.currentLevel.id}: ${this.currentLevel.name}`;
+          subtitle = `Level ${this.currentLevel.id}: ${this.currentLevel.name} (ESC for Menu)`;
           prompt = 'Press SPACE, P, or CLICK to Resume';
           break;
         case GameState.LEVEL_COMPLETE:
@@ -648,16 +811,16 @@
         case GameState.GAME_OVER:
           title = 'Serenity Lost';
           subtitle = `Reached Level ${this.currentLevel.id} | Final Score: ${Math.floor(this.score)}`;
-          prompt = 'Press SPACE or CLICK to Retry';
+          prompt = 'Press SPACE or CLICK for Main Menu';
           break;
         case GameState.VICTORY:
           title = 'Zen Master Achieved';
           subtitle = `All 5 Levels Complete! Final Score: ${Math.floor(this.score)}`;
-          prompt = 'Press SPACE or CLICK to Play Again';
+          prompt = 'Press SPACE or CLICK for Main Menu';
           break;
       }
 
-      ctx.font = '700 40px "Segoe UI", sans-serif';
+      ctx.font = '700 40px Georgia, serif';
       ctx.fillText(title, LOGICAL_WIDTH / 2, LOGICAL_HEIGHT / 2 - 30);
 
       ctx.font = '400 18px "Segoe UI", sans-serif';
@@ -670,7 +833,6 @@
     }
   }
 
-  // Bootstrap on DOM ready
   window.addEventListener('DOMContentLoaded', () => {
     const canvas = document.getElementById('gameCanvas');
     const wrapper = document.getElementById('canvasWrapper');
