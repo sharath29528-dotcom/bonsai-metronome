@@ -60,7 +60,8 @@
       id: 3,
       name: 'Mossy Stone',
       bpm: 112,
-      targetCuts: 18,
+      targetCuts: 4,
+      startingMoves: 10,
       maxBranches: 6,
       spawnIntervalBeats: 1,
       perfectWindow: 0.12,
@@ -73,7 +74,8 @@
       id: 4,
       name: 'Autumn Gale',
       bpm: 126,
-      targetCuts: 22,
+      targetCuts: 5,
+      startingMoves: 10,
       maxBranches: 7,
       spawnIntervalBeats: 1,
       perfectWindow: 0.11,
@@ -86,7 +88,8 @@
       id: 5,
       name: 'Zen Master',
       bpm: 140,
-      targetCuts: 28,
+      targetCuts: 6,
+      startingMoves: 10,
       maxBranches: 8,
       spawnIntervalBeats: 1,
       perfectWindow: 0.10,
@@ -244,6 +247,7 @@
 
       this.lastTime = 0;
       this.rafId = null;
+      this.bestScore = Number(localStorage.getItem('g0805_best_score') || 0);
 
       this.initAmbientGarden();
       this.initMenuUI();
@@ -628,6 +632,10 @@
       }
 
       if (this.cutsCompleted >= this.currentLevel.targetCuts) {
+        if (this.score > this.bestScore) {
+          this.bestScore = Math.floor(this.score);
+          localStorage.setItem('g0805_best_score', String(this.bestScore));
+        }
         this.state =
           this.levelIndex === LEVELS.length - 1 ? GameState.VICTORY : GameState.LEVEL_COMPLETE;
       } else if (this.moves <= 0) {
@@ -1341,7 +1349,7 @@
           break;
         case GameState.VICTORY:
           title = 'Zen Master Achieved';
-          subtitle = `All 5 Levels Complete! Final Score: ${Math.floor(this.score)}`;
+          subtitle = `All 5 Levels Complete! Score: ${Math.floor(this.score)} | Best: ${this.bestScore}`;
           prompt = 'Press SPACE or CLICK for Main Menu';
           break;
       }
