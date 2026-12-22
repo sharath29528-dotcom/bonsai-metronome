@@ -178,6 +178,13 @@
       this.beatCount = 0;
       this.lastBeatTriggered = -1;
 
+      // Sliding Pendulum Weight mechanic (-1.0 left to +1.0 right)
+      this.pendulumPos = 0;
+      this.pendulumTargetPos = 0;
+      this.pendulumVelocity = 0;
+      this.isDraggingPendulum = false;
+      this.keysDown = new Set();
+
       // Entities & FX
       this.branches = [];
       this.particles = [];
@@ -294,6 +301,7 @@
       window.addEventListener('resize', () => this.resizeCanvas());
 
       window.addEventListener('keydown', (e) => {
+        this.keysDown.add(e.code);
         if (e.code === 'Space') {
           if (this.state === GameState.TITLE) return; // Menu buttons handle start
           e.preventDefault();
@@ -312,11 +320,53 @@
         }
       });
 
+      window.addEventListener('keyup', (e) => {
+        this.keysDown.delete(e.code);
+      });
+
       this.canvas.addEventListener('pointerdown', (e) => {
         if (this.state === GameState.TITLE) return;
         e.preventDefault();
+        const coords = this.getCanvasCoords(e);
+        if (this.isPointOnPendulumRail(coords.x, coords.y)) {
+          this.isDraggingPendulum = true;
+          this.updatePendulumFromPointer(coords.x);
+          return;
+        }
         this.handlePrimaryAction();
       });
+
+      window.addEventListener('pointermove', (e) => {
+        if (!this.isDraggingPendulum) return;
+        const coords = this.getCanvasCoords(e);
+        this.updatePendulumFromPointer(coords.x);
+      });
+
+      window.addEventListener('pointerup', () => {
+        this.isDraggingPendulum = false;
+      });
+    }
+
+    getCanvasCoords(e) {
+      const rect = this.canvas.getBoundingClientRect();
+      return {
+        x: ((e.clientX - rect.left) / rect.width) * LOGICAL_WIDTH,
+        y: ((e.clientY - rect.top) / rect.height) * LOGICAL_HEIGHT,
+      };
+    }
+
+    isPointOnPendulumRail(x, y) {
+      const railW = 340;
+      const railX = (LOGICAL_WIDTH - railW) / 2;
+      const railY = LOGICAL_HEIGHT - 104;
+      return x >= railX - 24 && x <= railX + railW + 24 && y >= railY - 22 && y <= railY + 22;
+    }
+
+    updatePendulumFromPointer(x) {
+      const railW = 340;
+      const railX = (LOGICAL_WIDTH - railW) / 2;
+      const normalized = ((x - railX) / railW) * 2 - 1;
+      this.pendulumTargetPos = Math.max(-1, Math.min(1, normalized));
     }
 
     returnToMainMenu() {
@@ -543,6 +593,23 @@
       if (this.feedbackTimer > 0) this.feedbackTimer -= dt;
       if (this.shakeTimer > 0) this.shakeTimer -= dt;
 
+      // Update Sliding Pendulum Weight (ArrowLeft/Right or A/D + smooth pointer)
+      const moveLeft = this.keysDown.has('ArrowLeft') || this.keysDown.has('KeyA');
+      const moveRight = this.keysDown.has('ArrowRight') || this.keysDown.has('KeyD');
+      const inputDir = (moveRight ? 1 : 0) - (moveLeft ? 1 : 0);
+
+      if (inputDir !== 0) {
+        this.pendulumVelocity += inputDir * 6.5 * dt;
+        this.pendulumVelocity = Math.max(-2.2, Math.min(2.2, this.pendulumVelocity));
+        this.pendulumTargetPos = Math.max(-1, Math.min(1, this.pendulumPos + this.pendulumVelocity * dt));
+      } else {
+        this.pendulumVelocity *= Math.max(0, 1 - 12 * dt);
+      }
+
+      // Smoothly interpolate toward target position within [-1, 1] boundaries
+      this.pendulumPos += (this.pendulumTargetPos - this.pendulumPos) * Math.min(1, dt * 16);
+      this.pendulumPos = Math.max(-1, Math.min(1, this.pendulumPos));
+
       // Smooth HUD value interpolation
       const lerp = Math.min(1, dt * 10);
       this.displayScore += (this.score - this.displayScore) * lerp;
@@ -608,6 +675,7 @@
       this.drawParticles(ctx);
 
       if (this.state === GameState.PLAYING || this.state === GameState.PAUSED) {
+        this.drawPendulumWeight(ctx);
         this.drawMetronomeBar(ctx);
         this.drawHUD(ctx, level);
       }
@@ -760,6 +828,57 @@
         ctx.fill();
       }
       ctx.globalAlpha = 1;
+    }
+
+    drawPendulumWeight(ctx) {
+      const railW = 340;
+      const railX = (LOGICAL_WIDTH - railW) / 2;
+      const railY = LOGICAL_HEIGHT - 104;
+      const weightX = railX + ((this.pendulumPos + 1) / 2) * railW;
+
+      // Backing rail bar
+      ctx.fillStyle = 'rgba(24, 29, 23, 0.72)';
+      ctx.strokeStyle = 'rgba(212, 163, 89, 0.32)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(railX - 24, railY - 18, railW + 48, 36, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      // Bamboo/Brass Rail Line
+      ctx.strokeStyle = 'rgba(212, 163, 89, 0.55)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(railX, railY);
+      ctx.lineTo(railX + railW, railY);
+      ctx.stroke();
+
+      // Tick marks (-1, 0, +1)
+      ctx.fillStyle = 'rgba(237, 232, 220, 0.45)';
+      for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+        const tx = railX + t * railW;
+        ctx.fillRect(tx - 1, railY - 6, 2, 12);
+      }
+
+      // Sliding Brass Weight Bob
+      ctx.save();
+      ctx.translate(weightX, railY);
+      ctx.fillStyle = this.isDraggingPendulum ? '#e8bc72' : '#d4a359';
+      ctx.strokeStyle = '#2c3528';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(-12, -11, 24, 22, 6);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+
+      // Position Readout
+      const pct = Math.round(this.pendulumPos * 100);
+      const posLabel = pct === 0 ? 'CENTER' : pct < 0 ? `L ${Math.abs(pct)}%` : `R ${pct}%`;
+      ctx.fillStyle = '#a1aa9d';
+      ctx.font = '600 11px "Segoe UI", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(`PENDULUM WEIGHT: ${posLabel} (←/→, A/D, or Drag)`, LOGICAL_WIDTH / 2, railY - 24);
     }
 
     drawMetronomeBar(ctx) {
