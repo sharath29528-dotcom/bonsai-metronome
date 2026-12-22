@@ -163,10 +163,15 @@
 
       // Gameplay metrics
       this.score = 0;
+      this.displayScore = 0;
       this.combo = 0;
       this.maxCombo = 0;
       this.serenity = 100;
+      this.displaySerenity = 100;
       this.cutsCompleted = 0;
+      this.displayProgress = 0;
+      this.lastPruneTime = 0;
+      this.currentCadence = 0;
 
       // Metronome timing
       this.beatProgress = 0;
@@ -384,15 +389,20 @@
     startNewGame(startLevelIdx = 0) {
       this.levelIndex = startLevelIdx;
       this.score = 0;
+      this.displayScore = 0;
       this.combo = 0;
       this.maxCombo = 0;
       this.serenity = 100;
+      this.displaySerenity = 100;
       this.startLevel();
     }
 
     startLevel() {
       this.state = GameState.PLAYING;
       this.cutsCompleted = 0;
+      this.displayProgress = 0;
+      this.lastPruneTime = 0;
+      this.currentCadence = 0;
       this.beatProgress = 0;
       this.beatCount = 0;
       this.lastBeatTriggered = -1;
@@ -425,6 +435,15 @@
     }
 
     attemptPrune() {
+      const now = performance.now();
+      if (this.lastPruneTime > 0) {
+        const intervalSec = (now - this.lastPruneTime) / 1000;
+        if (intervalSec > 0.15 && intervalSec < 2.5) {
+          this.currentCadence = Math.round(60 / intervalSec);
+        }
+      }
+      this.lastPruneTime = now;
+
       const distToBeat = Math.min(this.beatProgress, 1 - this.beatProgress);
       const level = this.currentLevel;
 
@@ -523,6 +542,13 @@
 
       if (this.feedbackTimer > 0) this.feedbackTimer -= dt;
       if (this.shakeTimer > 0) this.shakeTimer -= dt;
+
+      // Smooth HUD value interpolation
+      const lerp = Math.min(1, dt * 10);
+      this.displayScore += (this.score - this.displayScore) * lerp;
+      this.displaySerenity += (this.serenity - this.displaySerenity) * lerp;
+      const targetProg = this.cutsCompleted / level.targetCuts;
+      this.displayProgress += (targetProg - this.displayProgress) * lerp;
     }
 
     updateAmbientGarden(dt) {
@@ -737,51 +763,134 @@
     }
 
     drawMetronomeBar(ctx) {
-      const barW = 360;
+      const barW = 380;
       const barH = 14;
       const x = (LOGICAL_WIDTH - barW) / 2;
-      const y = LOGICAL_HEIGHT - 54;
+      const y = LOGICAL_HEIGHT - 52;
+      const level = this.currentLevel;
 
-      ctx.fillStyle = 'rgba(31, 36, 30, 0.18)';
-      ctx.fillRect(x, y, barW, barH);
+      // Backing panel for tempo & cadence
+      ctx.fillStyle = 'rgba(24, 29, 23, 0.78)';
+      ctx.strokeStyle = 'rgba(212, 163, 89, 0.35)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(x - 24, y - 30, barW + 48, 56, 12);
+      ctx.fill();
+      ctx.stroke();
 
-      const targetW = 36;
+      // Target Tempo & Current Cadence labels
+      ctx.font = '600 12px "Segoe UI", sans-serif';
+      ctx.fillStyle = '#d4a359';
+      ctx.textAlign = 'left';
+      ctx.fillText(`TARGET: ${level.bpm} BPM`, x, y - 10);
+
+      ctx.textAlign = 'right';
+      const cadenceText = this.currentCadence > 0 ? `${this.currentCadence} BPM` : '-- BPM';
+      ctx.fillStyle = '#ede8dc';
+      ctx.fillText(`CADENCE: ${cadenceText}`, x + barW, y - 10);
+
+      // Metronome Track
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.beginPath();
+      ctx.roundRect(x, y, barW, barH, 7);
+      ctx.fill();
+
+      // Center Beat Target Zone
+      const targetW = 38;
       ctx.fillStyle = 'rgba(212, 163, 89, 0.45)';
-      ctx.fillRect(LOGICAL_WIDTH / 2 - targetW / 2, y - 4, targetW, barH + 8);
+      ctx.beginPath();
+      ctx.roundRect(LOGICAL_WIDTH / 2 - targetW / 2, y - 3, targetW, barH + 6, 5);
+      ctx.fill();
 
+      // Animated Beat Marker & Pulse Ring
       const pulse = Math.sin(this.beatProgress * Math.PI);
       const markerX = x + this.beatProgress * barW;
-      ctx.fillStyle = '#2c3528';
+      ctx.fillStyle = '#f4efe6';
       ctx.beginPath();
-      ctx.arc(markerX, y + barH / 2, 9 + pulse * 3, 0, Math.PI * 2);
+      ctx.arc(markerX, y + barH / 2, 8 + pulse * 3, 0, Math.PI * 2);
       ctx.fill();
     }
 
     drawHUD(ctx, level) {
-      ctx.fillStyle = '#2c3528';
-      ctx.font = '600 16px "Segoe UI", sans-serif';
+      const remaining = Math.max(0, level.targetCuts - this.cutsCompleted);
+
+      // Top-Left Card: Level, Remaining Moves & Progress Bar
+      ctx.fillStyle = 'rgba(24, 29, 23, 0.78)';
+      ctx.strokeStyle = 'rgba(212, 163, 89, 0.32)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(18, 16, 260, 74, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#d4a359';
+      ctx.font = '700 13px "Segoe UI", sans-serif';
       ctx.textAlign = 'left';
-      ctx.fillText(`Level ${level.id}/5: ${level.name} (${level.bpm} BPM)`, 24, 34);
-      ctx.fillText(`Cuts: ${this.cutsCompleted} / ${level.targetCuts}`, 24, 58);
+      ctx.fillText(`LEVEL ${level.id}/5 • ${level.name.toUpperCase()}`, 32, 38);
 
+      ctx.fillStyle = '#ede8dc';
+      ctx.font = '600 14px "Segoe UI", sans-serif';
+      ctx.fillText(`Remaining: ${remaining} cuts`, 32, 60);
+
+      // Level Progress Bar
+      const pBarW = 232;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.beginPath();
+      ctx.roundRect(32, 70, pBarW, 8, 4);
+      ctx.fill();
+
+      const progGrad = ctx.createLinearGradient(32, 0, 32 + pBarW, 0);
+      progGrad.addColorStop(0, '#5c8a47');
+      progGrad.addColorStop(1, '#d4a359');
+      ctx.fillStyle = progGrad;
+      ctx.beginPath();
+      ctx.roundRect(32, 70, Math.max(0, pBarW * this.displayProgress), 8, 4);
+      ctx.fill();
+
+      // Top-Right Card: Score, Combo & Serenity
+      ctx.fillStyle = 'rgba(24, 29, 23, 0.78)';
+      ctx.strokeStyle = 'rgba(212, 163, 89, 0.32)';
+      ctx.beginPath();
+      ctx.roundRect(LOGICAL_WIDTH - 248, 16, 230, 74, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#ede8dc';
+      ctx.font = '700 16px "Segoe UI", sans-serif';
       ctx.textAlign = 'right';
-      ctx.fillText(`Score: ${Math.floor(this.score)}`, LOGICAL_WIDTH - 24, 34);
-      ctx.fillText(`Combo: ${this.combo}x`, LOGICAL_WIDTH - 24, 58);
+      ctx.fillText(`Score: ${Math.round(this.displayScore)}`, LOGICAL_WIDTH - 32, 39);
 
-      const sBarW = 160;
-      const sBarX = LOGICAL_WIDTH - 24 - sBarW;
-      ctx.fillStyle = 'rgba(44, 53, 40, 0.2)';
-      ctx.fillRect(sBarX, 70, sBarW, 10);
-      ctx.fillStyle = this.serenity > 35 ? '#5c8a47' : '#c2594b';
-      ctx.fillRect(sBarX, 70, (sBarW * this.serenity) / 100, 10);
+      ctx.fillStyle = this.combo >= 5 ? '#d4a359' : '#a1aa9d';
+      ctx.font = '600 13px "Segoe UI", sans-serif';
+      ctx.fillText(`Combo: ${this.combo}x`, LOGICAL_WIDTH - 32, 59);
 
+      // Serenity Bar
+      const sBarW = 198;
+      const sBarX = LOGICAL_WIDTH - 32 - sBarW;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+      ctx.beginPath();
+      ctx.roundRect(sBarX, 70, sBarW, 8, 4);
+      ctx.fill();
+
+      ctx.fillStyle = this.displaySerenity > 35 ? '#5c8a47' : '#c2594b';
+      ctx.beginPath();
+      ctx.roundRect(sBarX, 70, Math.max(0, (sBarW * this.displaySerenity) / 100), 8, 4);
+      ctx.fill();
+
+      // Animated Feedback Popup
       if (this.feedbackTimer > 0) {
         ctx.save();
-        ctx.globalAlpha = Math.min(1, this.feedbackTimer * 2);
+        const alpha = Math.min(1, this.feedbackTimer * 2);
+        const scale = 1 + Math.sin(this.feedbackTimer * Math.PI) * 0.08;
+        ctx.translate(LOGICAL_WIDTH / 2, 118);
+        ctx.scale(scale, scale);
+        ctx.globalAlpha = alpha;
         ctx.fillStyle = this.feedbackColor;
-        ctx.font = '700 24px "Segoe UI", sans-serif';
+        ctx.font = '700 26px Georgia, serif';
         ctx.textAlign = 'center';
-        ctx.fillText(this.feedbackText, LOGICAL_WIDTH / 2, 110);
+        ctx.shadowColor = 'rgba(0, 0, 0, 0.35)';
+        ctx.shadowBlur = 8;
+        ctx.fillText(this.feedbackText, 0, 0);
         ctx.restore();
       }
     }
