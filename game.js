@@ -328,6 +328,7 @@
       this.floatingMotes = [];
       this.rainDrops = [];
       this.ambientTime = 0;
+      this.animationsEnabled = true;
 
       this.feedbackText = '';
       this.feedbackColor = '#2c3528';
@@ -417,6 +418,8 @@
         panelHowTo: document.getElementById('panelHowTo'),
         panelSettings: document.getElementById('panelSettings'),
         panelAbout: document.getElementById('panelAbout'),
+        pauseMenu: document.getElementById('pauseMenu'),
+        confirmRestart: document.getElementById('confirmRestart'),
       };
 
       document.getElementById('btnPlay').addEventListener('click', () => {
@@ -467,6 +470,24 @@
           this.sound.updateGains();
         });
       }
+
+      const animBtn = document.getElementById('btnToggleAnim');
+      if (animBtn) {
+        animBtn.addEventListener('click', () => {
+          this.animationsEnabled = !this.animationsEnabled;
+          animBtn.textContent = this.animationsEnabled ? 'Animations: ON' : 'Animations: OFF';
+          animBtn.classList.toggle('muted', !this.animationsEnabled);
+        });
+      }
+
+      document.getElementById('btnResume').addEventListener('click', () => this.togglePause());
+      document.getElementById('btnRestart').addEventListener('click', () => this.showPanel('confirmRestart'));
+      document.getElementById('btnCancelRestart').addEventListener('click', () => this.showPanel('pauseMenu'));
+      document.getElementById('btnConfirmRestart').addEventListener('click', () => {
+        this.hideAllMenus();
+        this.startLevel();
+      });
+      document.getElementById('btnReturnMenu').addEventListener('click', () => this.returnToMainMenu());
 
       // Populate Level Selection Grid
       this.renderLevelGrid();
@@ -648,8 +669,10 @@
     togglePause() {
       if (this.state === GameState.PLAYING) {
         this.state = GameState.PAUSED;
+        this.showPanel('pauseMenu');
       } else if (this.state === GameState.PAUSED) {
         this.state = GameState.PLAYING;
+        this.hideAllMenus();
       }
     }
 
@@ -883,8 +906,10 @@
     }
 
     update(dt) {
-      this.ambientTime += dt;
-      this.updateAmbientGarden(dt);
+      if (this.animationsEnabled) {
+        this.ambientTime += dt;
+        this.updateAmbientGarden(dt);
+      }
       this.updateParticles(dt);
 
       if (this.state !== GameState.PLAYING) return;

@@ -92,7 +92,14 @@
             <span>Music Volume</span>
             <input type="range" id="sliderMusicVol" min="0" max="100" value="45" />
           </div>
-          <p class="setting-note">Tip: You can also press <kbd>M</kbd> anytime during gameplay to mute.</p>
+          <div class="setting-row">
+            <span>Ambient Animations</span>
+            <button class="toggle-btn" id="btnToggleAnim">Animations: ON</button>
+          </div>
+          <p class="setting-note">
+            <strong>Controls:</strong> <kbd>←</kbd>/<kbd>→</kbd> or <kbd>A</kbd>/<kbd>D</kbd> Slide Weight •
+            <kbd>Space</kbd>/<kbd>Click</kbd> Match • <kbd>Tab</kbd> Switch Lane • <kbd>P</kbd> Pause • <kbd>M</kbd> Mute
+          </p>
           <button class="menu-btn back-btn" data-back="mainMenu">← Back to Menu</button>
         </div>
       </section>
@@ -106,6 +113,30 @@
             Every sound is synthesized in real time via the Web Audio API, and every leaf, lantern, and branch is rendered live on HTML5 Canvas.
           </p>
           <button class="menu-btn back-btn" data-back="mainMenu">← Back to Menu</button>
+        </div>
+      </section>
+
+      <!-- Pause Menu Overlay -->
+      <section class="menu-overlay hidden" id="pauseMenu" aria-label="Pause Menu">
+        <div class="menu-card">
+          <h3 class="panel-title">Game Paused</h3>
+          <div class="menu-nav">
+            <button class="menu-btn primary" id="btnResume">Resume</button>
+            <button class="menu-btn" id="btnRestart">Restart Level</button>
+            <button class="menu-btn secondary" id="btnReturnMenu">Return to Main Menu</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Restart Confirmation Dialog -->
+      <section class="menu-overlay hidden" id="confirmRestart" aria-label="Confirm Restart">
+        <div class="menu-card">
+          <h3 class="panel-title">Restart Level?</h3>
+          <p class="about-text">Your current level progress and combo will be reset.</p>
+          <div class="menu-row" style="margin-top: 16px;">
+            <button class="menu-btn primary" id="btnConfirmRestart">Yes, Restart</button>
+            <button class="menu-btn secondary" id="btnCancelRestart">Cancel</button>
+          </div>
         </div>
       </section>
     </div>
