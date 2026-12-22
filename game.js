@@ -23,7 +23,7 @@
       id: 1,
       name: 'Morning Dew',
       bpm: 80,
-      targetCuts: 10,
+      targetCuts: 3,
       maxBranches: 4,
       spawnIntervalBeats: 2,
       perfectWindow: 0.14,
@@ -31,6 +31,11 @@
       skyTop: '#dfe9dc',
       skyBottom: '#f4efe6',
       leafColor: '#5c8a47',
+      challenges: [
+        { title: 'Gentle Breeze', targetBpm: 72, guide: 'Slide weight to 72 BPM, then press SPACE or CLICK' },
+        { title: 'Morning Dew', targetBpm: 80, guide: 'Match 80 BPM — watch CADENCE turn green!' },
+        { title: 'Sunlit Canopy', targetBpm: 88, guide: 'Final challenge: Align to 88 BPM to finish Level 1' },
+      ],
     },
     {
       id: 2,
@@ -168,7 +173,9 @@
       this.maxCombo = 0;
       this.serenity = 100;
       this.displaySerenity = 100;
+      this.moves = 15;
       this.cutsCompleted = 0;
+      this.challengeIndex = 0;
       this.displayProgress = 0;
       this.lastPruneTime = 0;
       this.currentCadence = 0;
@@ -215,8 +222,16 @@
       return LEVELS[this.levelIndex];
     }
 
+    get currentChallenge() {
+      const lvl = this.currentLevel;
+      if (lvl.challenges && lvl.challenges[this.challengeIndex]) {
+        return lvl.challenges[this.challengeIndex];
+      }
+      return { title: lvl.name, targetBpm: lvl.bpm, guide: '' };
+    }
+
     get platformCadence() {
-      return Math.round(this.currentLevel.bpm + this.pendulumPos * 40);
+      return Math.round(this.currentChallenge.targetBpm + this.pendulumPos * 40);
     }
 
     initAmbientGarden() {
@@ -457,7 +472,9 @@
 
     startLevel() {
       this.state = GameState.PLAYING;
+      this.moves = 15;
       this.cutsCompleted = 0;
+      this.challengeIndex = 0;
       this.displayProgress = 0;
       this.lastPruneTime = 0;
       this.currentCadence = 0;
@@ -497,12 +514,15 @@
     }
 
     attemptPrune() {
-      const cadenceDiff = Math.abs(this.platformCadence - this.currentLevel.bpm);
+      const targetBpm = this.currentChallenge.targetBpm;
+      const cadenceDiff = Math.abs(this.platformCadence - targetBpm);
 
       if (cadenceDiff <= 2) {
-        this.registerHit('EXACT MATCH', 200, '#d4a359');
+        this.moves += 1;
+        this.registerHit('EXACT MATCH! +1 Move', 200, '#d4a359');
       } else if (cadenceDiff <= 6) {
-        this.registerHit('CLOSE', 100, '#5c8a47');
+        this.moves = Math.max(0, this.moves - 1);
+        this.registerHit('CLOSE (-1 Move)', 100, '#5c8a47');
       } else {
         this.registerMiss();
       }
@@ -514,9 +534,10 @@
       this.maxCombo = Math.max(this.maxCombo, this.combo);
       this.score += basePoints * (1 + Math.floor(this.combo / 5) * 0.5);
       this.cutsCompleted += 1;
+      this.challengeIndex += 1;
       this.serenity = Math.min(100, this.serenity + 2);
 
-      this.feedbackText = `${label}!`;
+      this.feedbackText = label;
       this.feedbackColor = color;
       this.feedbackTimer = 0.65;
 
@@ -532,19 +553,22 @@
       if (this.cutsCompleted >= this.currentLevel.targetCuts) {
         this.state =
           this.levelIndex === LEVELS.length - 1 ? GameState.VICTORY : GameState.LEVEL_COMPLETE;
+      } else if (this.moves <= 0) {
+        this.state = GameState.GAME_OVER;
       }
     }
 
     registerMiss() {
       this.sound.playPrune('MISS');
       this.combo = 0;
+      this.moves = Math.max(0, this.moves - 1);
       this.serenity = Math.max(0, this.serenity - 12);
       this.shakeTimer = 0.2;
-      this.feedbackText = 'OFF BEAT';
+      this.feedbackText = 'OFF CADENCE (-1 Move)';
       this.feedbackColor = '#c2594b';
       this.feedbackTimer = 0.65;
 
-      if (this.serenity <= 0) {
+      if (this.serenity <= 0 || this.moves <= 0) {
         this.state = GameState.GAME_OVER;
       }
     }
@@ -742,6 +766,25 @@
       ctx.lineTo(836, 322);
       ctx.closePath();
       ctx.fill();
+
+      // Miniature Garden: Green Terraces, Wooden Platforms & Simple Obstacles
+      ctx.fillStyle = 'rgba(92, 138, 71, 0.32)';
+      ctx.beginPath();
+      ctx.roundRect(70, 398, 220, 26, 12);
+      ctx.roundRect(670, 392, 220, 28, 12);
+      ctx.fill();
+
+      // Wooden Platforms
+      ctx.fillStyle = '#6b4c35';
+      ctx.fillRect(105, 390, 140, 10);
+      ctx.fillRect(715, 384, 140, 10);
+
+      // Simple Mossy Stone & Bamboo Obstacles
+      ctx.fillStyle = '#5a6358';
+      ctx.beginPath();
+      ctx.arc(145, 384, 11, Math.PI, 0);
+      ctx.arc(785, 378, 13, Math.PI, 0);
+      ctx.fill();
     }
 
     drawFloatingMotes(ctx) {
@@ -925,13 +968,14 @@
       ctx.stroke();
 
       // Target Tempo & Current Cadence labels
+      const targetBpm = this.currentChallenge.targetBpm;
       ctx.font = '600 12px "Segoe UI", sans-serif';
       ctx.fillStyle = '#d4a359';
       ctx.textAlign = 'left';
-      ctx.fillText(`TARGET: ${level.bpm} BPM`, x, y - 10);
+      ctx.fillText(`TARGET: ${targetBpm} BPM`, x, y - 10);
 
       ctx.textAlign = 'right';
-      const cadenceDiff = Math.abs(this.platformCadence - level.bpm);
+      const cadenceDiff = Math.abs(this.platformCadence - targetBpm);
       ctx.fillStyle = cadenceDiff <= 2 ? '#8cd16d' : cadenceDiff <= 6 ? '#d4a359' : '#ede8dc';
       ctx.fillText(`CADENCE: ${this.platformCadence} BPM`, x + barW, y - 10);
 
@@ -976,7 +1020,7 @@
 
       ctx.fillStyle = '#ede8dc';
       ctx.font = '600 14px "Segoe UI", sans-serif';
-      ctx.fillText(`Remaining: ${remaining} cuts`, 32, 60);
+      ctx.fillText(`Moves: ${this.moves}  •  Left: ${remaining}`, 32, 60);
 
       // Level Progress Bar
       const pBarW = 232;
@@ -1022,6 +1066,22 @@
       ctx.beginPath();
       ctx.roundRect(sBarX, 70, Math.max(0, (sBarW * this.displaySerenity) / 100), 8, 4);
       ctx.fill();
+
+      // Guided Instruction Banner (Level 1 Beginner Challenges)
+      if (this.currentChallenge.guide) {
+        ctx.fillStyle = 'rgba(24, 29, 23, 0.78)';
+        ctx.strokeStyle = 'rgba(212, 163, 89, 0.35)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(LOGICAL_WIDTH / 2 - 210, 16, 420, 34, 10);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#f4efe6';
+        ctx.font = '600 12px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(this.currentChallenge.guide, LOGICAL_WIDTH / 2, 37);
+      }
 
       // Animated Feedback Popup
       if (this.feedbackTimer > 0) {
