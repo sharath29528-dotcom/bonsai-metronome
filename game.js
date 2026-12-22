@@ -1087,7 +1087,6 @@
       ctx.restore();
 
       if (
-        this.state === GameState.PAUSED ||
         this.state === GameState.LEVEL_COMPLETE ||
         this.state === GameState.GAME_OVER ||
         this.state === GameState.VICTORY
