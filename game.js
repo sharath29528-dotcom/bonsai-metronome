@@ -207,6 +207,11 @@
       this.displayScore = 0;
       this.combo = 0;
       this.maxCombo = 0;
+      this.totalAttempts = 0;
+      this.exactMatches = 0;
+      this.comboGlowTimer = 0;
+      this.achievementText = '';
+      this.achievementTimer = 0;
       this.serenity = 100;
       this.displaySerenity = 100;
       this.moves = 15;
@@ -527,6 +532,11 @@
       this.displayScore = 0;
       this.combo = 0;
       this.maxCombo = 0;
+      this.totalAttempts = 0;
+      this.exactMatches = 0;
+      this.comboGlowTimer = 0;
+      this.achievementText = '';
+      this.achievementTimer = 0;
       this.serenity = 100;
       this.displaySerenity = 100;
       this.startLevel();
@@ -591,16 +601,21 @@
 
       const targetBpm = this.currentChallenge.targetBpm;
       const cadenceDiff = Math.abs(this.platformCadence - targetBpm);
+      this.totalAttempts += 1;
 
       if (cadenceDiff <= 2) {
+        this.exactMatches += 1;
         this.moves += 1;
+        this.comboGlowTimer = 0.8;
+        const comboBonus = this.combo >= 1 ? this.combo * 50 : 0;
         if (this.currentLevel.dualLanes) {
           this.laneStatus[this.activeLaneIndex] = true;
           if (!this.laneStatus[0] || !this.laneStatus[1]) {
             this.activeLaneIndex = this.activeLaneIndex === 0 ? 1 : 0;
           }
         }
-        this.registerHit('EXACT MATCH! +1 Move', 200, '#d4a359');
+        this.registerHit(`EXACT MATCH! +1 Move${comboBonus > 0 ? ` (+${comboBonus})` : ''}`, 200 + comboBonus, '#d4a359');
+        this.checkComboAchievements();
       } else if (cadenceDiff <= 6) {
         this.moves = Math.max(0, this.moves - 1);
         if (this.currentLevel.dualLanes) {
@@ -612,6 +627,22 @@
         this.registerHit('CLOSE (-1 Move)', 100, '#5c8a47');
       } else {
         this.registerMiss();
+      }
+    }
+
+    checkComboAchievements() {
+      if (this.combo === 3) {
+        this.score += 150;
+        this.achievementText = '★ RHYTHM FLOW (3x Combo) +150';
+        this.achievementTimer = 2.0;
+      } else if (this.combo === 5) {
+        this.score += 300;
+        this.achievementText = '★ ZEN PRECISION (5x Combo) +300';
+        this.achievementTimer = 2.2;
+      } else if (this.combo === 8) {
+        this.score += 500;
+        this.achievementText = '★ GRANDMASTER CADENCE (8x Combo) +500';
+        this.achievementTimer = 2.5;
       }
     }
 
@@ -718,6 +749,8 @@
       if (this.feedbackTimer > 0) this.feedbackTimer -= dt;
       if (this.shakeTimer > 0) this.shakeTimer -= dt;
       if (this.cadenceWarningTimer > 0) this.cadenceWarningTimer -= dt;
+      if (this.comboGlowTimer > 0) this.comboGlowTimer -= dt;
+      if (this.achievementTimer > 0) this.achievementTimer -= dt;
 
       // Branch-knot collision check when sliding in Level 2+
       const knots = this.currentLevel.twistingCanopy ? [-0.4, 0.3] : [this.branchKnotPos];
@@ -1298,9 +1331,15 @@
       ctx.textAlign = 'right';
       ctx.fillText(`Score: ${Math.round(this.displayScore)}`, LOGICAL_WIDTH - 32, 39);
 
-      ctx.fillStyle = this.combo >= 5 ? '#d4a359' : '#a1aa9d';
-      ctx.font = '600 13px "Segoe UI", sans-serif';
+      ctx.save();
+      if (this.comboGlowTimer > 0) {
+        ctx.shadowColor = '#d4a359';
+        ctx.shadowBlur = 12;
+      }
+      ctx.fillStyle = this.combo >= 3 ? '#d4a359' : '#a1aa9d';
+      ctx.font = this.comboGlowTimer > 0 ? '700 14px "Segoe UI", sans-serif' : '600 13px "Segoe UI", sans-serif';
       ctx.fillText(`Combo: ${this.combo}x`, LOGICAL_WIDTH - 32, 59);
+      ctx.restore();
 
       // Serenity Bar
       const sBarW = 198;
@@ -1329,6 +1368,21 @@
         ctx.font = '600 12px "Segoe UI", sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(this.currentChallenge.guide, LOGICAL_WIDTH / 2, 37);
+      }
+
+      // Achievement Toast Notification
+      if (this.achievementTimer > 0) {
+        ctx.save();
+        ctx.globalAlpha = Math.min(1, this.achievementTimer * 2);
+        ctx.fillStyle = 'rgba(212, 163, 89, 0.92)';
+        ctx.beginPath();
+        ctx.roundRect(LOGICAL_WIDTH / 2 - 165, 58, 330, 28, 14);
+        ctx.fill();
+        ctx.fillStyle = '#141813';
+        ctx.font = '700 12px "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(this.achievementText, LOGICAL_WIDTH / 2, 76);
+        ctx.restore();
       }
 
       // Animated Feedback Popup
@@ -1360,6 +1414,8 @@
       let subtitle = '';
       let prompt = 'Press SPACE or CLICK to continue';
 
+      const accuracy = this.totalAttempts > 0 ? Math.round((this.exactMatches / this.totalAttempts) * 100) : 100;
+
       switch (this.state) {
         case GameState.PAUSED:
           title = 'Paused';
@@ -1368,17 +1424,17 @@
           break;
         case GameState.LEVEL_COMPLETE:
           title = `Level ${this.currentLevel.id} Complete`;
-          subtitle = `Score: ${Math.floor(this.score)} | Max Combo: ${this.maxCombo}x`;
+          subtitle = `Score: ${Math.floor(this.score)} | Max Combo: ${this.maxCombo}x | Accuracy: ${accuracy}%`;
           prompt = 'Press SPACE or CLICK for Next Level';
           break;
         case GameState.GAME_OVER:
           title = 'Serenity Lost';
-          subtitle = `Reached Level ${this.currentLevel.id} | Final Score: ${Math.floor(this.score)}`;
+          subtitle = `Level ${this.currentLevel.id} | Score: ${Math.floor(this.score)} | Accuracy: ${accuracy}%`;
           prompt = 'Press SPACE or CLICK for Main Menu';
           break;
         case GameState.VICTORY:
           title = 'Zen Master Achieved';
-          subtitle = `All 5 Levels Complete! Score: ${Math.floor(this.score)} | Best: ${this.bestScore}`;
+          subtitle = `Score: ${Math.floor(this.score)} | Best: ${this.bestScore} | Accuracy: ${accuracy}%`;
           prompt = 'Press SPACE or CLICK for Main Menu';
           break;
       }
