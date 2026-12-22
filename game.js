@@ -229,6 +229,7 @@
       this.lanePendulumPos = [-0.55, 0.55];
       this.laneBeatProgress = [0, 0];
       this.cadenceWarningTimer = 0;
+      this.challengeTimer = 12;
       this.branchKnotPos = (Math.random() < 0.5 ? -1 : 1) * 0.22;
       this.displayProgress = 0;
       this.lastPruneTime = 0;
@@ -569,6 +570,7 @@
       this.lanePendulumPos = [-0.55, 0.55];
       this.laneBeatProgress = [0, 0];
       this.cadenceWarningTimer = 0;
+      this.challengeTimer = 12;
       this.branchKnotPos = (Math.random() < 0.5 ? -1 : 1) * 0.22;
       this.displayProgress = 0;
       this.lastPruneTime = 0;
@@ -670,6 +672,8 @@
       this.score += basePoints * (1 + Math.floor(this.combo / 5) * 0.5);
       this.cutsCompleted += 1;
       this.challengeIndex += 1;
+      this.challengeTimer = 12;
+      this.cadenceWarningTimer = 0.9;
       this.serenity = Math.min(100, this.serenity + 2);
 
       this.feedbackText = label;
@@ -769,9 +773,20 @@
       if (this.comboGlowTimer > 0) this.comboGlowTimer -= dt;
       if (this.achievementTimer > 0) this.achievementTimer -= dt;
 
-      // Branch-knot collision check when sliding in Level 2+
+      // Countdown challenge timer in Level 4+
+      if (this.currentLevel.id >= 4 && this.state === GameState.PLAYING) {
+        this.challengeTimer -= dt;
+        if (this.challengeTimer <= 0) {
+          this.challengeTimer = 12;
+          this.registerMiss();
+          this.feedbackText = 'TIME UP! (-1 Move)';
+        }
+      }
+
+      // Branch-knot collision check (moving obstacles in Level 4+)
+      const knotShift = this.currentLevel.id >= 4 ? Math.sin(this.ambientTime * 1.8) * 0.12 : 0;
       const knots = this.currentLevel.stormy
-        ? [-0.55, -0.1, 0.45]
+        ? [-0.55 + knotShift, -0.1 + knotShift, 0.45 + knotShift]
         : this.currentLevel.twistingCanopy
           ? [-0.4, 0.3]
           : [this.branchKnotPos];
@@ -1349,7 +1364,8 @@
 
       ctx.fillStyle = '#ede8dc';
       ctx.font = '600 14px "Segoe UI", sans-serif';
-      ctx.fillText(`Moves: ${this.moves}  •  Left: ${remaining}`, 32, 60);
+      const timerStr = this.currentLevel.id >= 4 ? `  •  ${this.challengeTimer.toFixed(1)}s` : '';
+      ctx.fillText(`Moves: ${this.moves}  •  Left: ${remaining}${timerStr}`, 32, 60);
 
       // Level Progress Bar
       const pBarW = 232;
