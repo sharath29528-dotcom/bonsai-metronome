@@ -205,6 +205,10 @@
       this.challengeIndex = 0;
       this.activeLaneIndex = 0;
       this.laneStatus = [false, false];
+      this.lanePendulumPos = [-0.55, 0.55];
+      this.laneBeatProgress = [0, 0];
+      this.cadenceWarningTimer = 0;
+      this.branchKnotPos = (Math.random() < 0.5 ? -1 : 1) * 0.22;
       this.displayProgress = 0;
       this.lastPruneTime = 0;
       this.currentCadence = 0;
@@ -370,7 +374,11 @@
         } else if (e.code === 'Tab' || e.code === 'ArrowUp' || e.code === 'ArrowDown') {
           if (this.state === GameState.PLAYING && this.currentLevel.dualLanes) {
             e.preventDefault();
+            this.lanePendulumPos[this.activeLaneIndex] = this.pendulumPos;
             this.activeLaneIndex = this.activeLaneIndex === 0 ? 1 : 0;
+            this.pendulumPos = this.lanePendulumPos[this.activeLaneIndex];
+            this.pendulumTargetPos = this.pendulumPos;
+            this.cadenceWarningTimer = 0.75;
             this.sound.playSlideTick();
           }
         } else if (e.code === 'KeyP') {
@@ -521,6 +529,10 @@
       this.challengeIndex = 0;
       this.activeLaneIndex = 0;
       this.laneStatus = [false, false];
+      this.lanePendulumPos = [-0.55, 0.55];
+      this.laneBeatProgress = [0, 0];
+      this.cadenceWarningTimer = 0;
+      this.branchKnotPos = (Math.random() < 0.5 ? -1 : 1) * 0.22;
       this.displayProgress = 0;
       this.lastPruneTime = 0;
       this.currentCadence = 0;
@@ -663,6 +675,14 @@
       const level = this.currentLevel;
       this.beatProgress += dt * (this.platformCadence / 60);
 
+      if (level.dualLanes && level.lanes) {
+        level.lanes.forEach((lane, idx) => {
+          const pos = idx === this.activeLaneIndex ? this.pendulumPos : this.lanePendulumPos[idx];
+          const bpm = Math.round(lane.targetBpm + pos * 40);
+          this.laneBeatProgress[idx] = (this.laneBeatProgress[idx] + dt * (bpm / 60)) % 1;
+        });
+      }
+
       if (this.beatProgress >= 1) {
         this.beatProgress -= 1;
         this.beatCount += 1;
@@ -683,6 +703,15 @@
 
       if (this.feedbackTimer > 0) this.feedbackTimer -= dt;
       if (this.shakeTimer > 0) this.shakeTimer -= dt;
+      if (this.cadenceWarningTimer > 0) this.cadenceWarningTimer -= dt;
+
+      // Branch-knot collision check when sliding in Level 2+
+      if (this.currentLevel.dualLanes && Math.abs(this.pendulumPos - this.branchKnotPos) < 0.045 && Math.abs(this.pendulumVelocity) > 0.4) {
+        this.shakeTimer = 0.12;
+        this.feedbackText = 'BRANCH KNOT!';
+        this.feedbackColor = '#d4a359';
+        this.feedbackTimer = 0.45;
+      }
 
       // Update Sliding Pendulum Weight (ArrowLeft/Right or A/D + smooth pointer)
       const moveLeft = this.keysDown.has('ArrowLeft') || this.keysDown.has('KeyA');
@@ -874,16 +903,18 @@
       ctx.ellipse(LOGICAL_WIDTH / 2 - 80, 438, rippleR, rippleR * 0.22, 0, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Glowing Wooden Platforms (Split elevated platforms in Level 2+)
+      // Glowing Wooden Platforms (Synchronized with lane beats in Level 2+)
       ctx.save();
       ctx.shadowColor = 'rgba(212, 163, 89, 0.55)';
       ctx.shadowBlur = 10 + Math.sin(this.ambientTime * 3) * 4;
       ctx.fillStyle = '#6b4c35';
       if (this.currentLevel.dualLanes) {
-        ctx.fillRect(85, 360, 120, 10);
-        ctx.fillRect(215, 396, 95, 10);
-        ctx.fillRect(650, 396, 95, 10);
-        ctx.fillRect(755, 354, 120, 10);
+        const bob1 = Math.sin(this.laneBeatProgress[0] * Math.PI * 2) * 8;
+        const bob2 = Math.sin(this.laneBeatProgress[1] * Math.PI * 2) * 8;
+        ctx.fillRect(85, 360 + bob1, 120, 10);
+        ctx.fillRect(215, 396 - bob1 * 0.5, 95, 10);
+        ctx.fillRect(650, 396 - bob2 * 0.5, 95, 10);
+        ctx.fillRect(755, 354 + bob2, 120, 10);
       } else {
         ctx.fillRect(105, 390, 140, 10);
         ctx.fillRect(715, 384, 140, 10);
@@ -1111,8 +1142,24 @@
             ctx.beginPath();
             ctx.arc(markerX, y + 6, 7, 0, Math.PI * 2);
             ctx.fill();
+          } else {
+            const markerX = lx + this.laneBeatProgress[idx] * laneW;
+            ctx.fillStyle = 'rgba(244, 239, 230, 0.45)';
+            ctx.beginPath();
+            ctx.arc(markerX, y + 6, 5, 0, Math.PI * 2);
+            ctx.fill();
           }
         });
+
+        if (this.cadenceWarningTimer > 0) {
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, this.cadenceWarningTimer * 2);
+          ctx.fillStyle = '#d4a359';
+          ctx.font = '700 12px "Segoe UI", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('⚠ CADENCE SHIFT', LOGICAL_WIDTH / 2, y - 38);
+          ctx.restore();
+        }
         return;
       }
 
