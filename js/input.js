@@ -6,17 +6,32 @@ window.BonsaiInput = class BonsaiInput {
       beat: false,
       pause: false,
       restart: false,
-      start: false
+      start: false,
+      jump: false
+    };
+    this.keys = {
+      left: false,
+      right: false
     };
 
     this._onKeyDown = this._onKeyDown.bind(this);
+    this._onKeyUp = this._onKeyUp.bind(this);
     this._onPointerDown = this._onPointerDown.bind(this);
 
     window.addEventListener("keydown", this._onKeyDown);
+    window.addEventListener("keyup", this._onKeyUp);
     this.canvas.addEventListener("pointerdown", this._onPointerDown);
   }
 
   _onKeyDown(e) {
+    if (e.code === "ArrowLeft" || e.code === "KeyA") {
+      this.keys.left = true;
+    } else if (e.code === "ArrowRight" || e.code === "KeyD") {
+      this.keys.right = true;
+    } else if (e.code === "ArrowUp" || e.code === "KeyW") {
+      if (!e.repeat) this.actions.jump = true;
+    }
+
     if (e.repeat) return;
 
     if (e.code === "Space" || e.code === "KeyJ" || e.code === "KeyK") {
@@ -33,6 +48,14 @@ window.BonsaiInput = class BonsaiInput {
     } else if (e.code === "KeyR") {
       e.preventDefault();
       this.actions.restart = true;
+    }
+  }
+
+  _onKeyUp(e) {
+    if (e.code === "ArrowLeft" || e.code === "KeyA") {
+      this.keys.left = false;
+    } else if (e.code === "ArrowRight" || e.code === "KeyD") {
+      this.keys.right = false;
     }
   }
 
@@ -59,6 +82,7 @@ window.BonsaiInput = class BonsaiInput {
 
   destroy() {
     window.removeEventListener("keydown", this._onKeyDown);
+    window.removeEventListener("keyup", this._onKeyUp);
     this.canvas.removeEventListener("pointerdown", this._onPointerDown);
   }
 };

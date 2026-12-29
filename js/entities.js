@@ -237,10 +237,105 @@
     }
   }
 
+  class Player {
+    constructor(x, y) {
+      this.x = x;
+      this.y = y;
+      this.w = 28;
+      this.h = 40;
+      this.vx = 0;
+      this.vy = 0;
+      this.speed = 240;
+      this.jumpForce = -480;
+      this.gravity = 1200;
+      this.onGround = false;
+      this.facing = 1;
+    }
+
+    update(dt, input, platforms, boundsWidth) {
+      // Horizontal running
+      let move = 0;
+      if (input.keys.left) move -= 1;
+      if (input.keys.right) move += 1;
+      this.vx = move * this.speed;
+      if (move !== 0) this.facing = move;
+
+      // Jumping
+      if (input.consume("jump") && this.onGround) {
+        this.vy = this.jumpForce;
+        this.onGround = false;
+      }
+
+      // Gravity
+      this.vy += this.gravity * dt;
+
+      // Resolve X first
+      this.x += this.vx * dt;
+      if (this.x < 0) this.x = 0;
+      if (this.x + this.w > boundsWidth) this.x = boundsWidth - this.w;
+
+      for (let i = 0; i < platforms.length; i++) {
+        const p = platforms[i];
+        if (this._overlaps(p)) {
+          if (this.vx > 0) {
+            this.x = p.x - this.w;
+          } else if (this.vx < 0) {
+            this.x = p.x + p.w;
+          }
+        }
+      }
+
+      // Resolve Y second
+      this.y += this.vy * dt;
+      this.onGround = false;
+      for (let i = 0; i < platforms.length; i++) {
+        const p = platforms[i];
+        if (this._overlaps(p)) {
+          if (this.vy > 0) {
+            this.y = p.y - this.h;
+            this.vy = 0;
+            this.onGround = true;
+          } else if (this.vy < 0) {
+            this.y = p.y + p.h;
+            this.vy = 0;
+          }
+        }
+      }
+    }
+
+    _overlaps(p) {
+      return (
+        this.x < p.x + p.w &&
+        this.x + this.w > p.x &&
+        this.y < p.y + p.h &&
+        this.y + this.h > p.y
+      );
+    }
+
+    draw(ctx) {
+      ctx.save();
+      // Gardener robe
+      ctx.fillStyle = C.accent;
+      ctx.fillRect(this.x + 4, this.y + 14, this.w - 8, this.h - 14);
+      // Head
+      ctx.fillStyle = "#f2d6b3";
+      ctx.beginPath();
+      ctx.arc(this.x + this.w * 0.5, this.y + 10, 9, 0, Math.PI * 2);
+      ctx.fill();
+      // Straw hat
+      ctx.fillStyle = C.gold;
+      ctx.beginPath();
+      ctx.ellipse(this.x + this.w * 0.5, this.y + 4, 16, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
   window.BonsaiEntities = {
     BonsaiTree,
     BeatTarget,
     FloatingText,
-    Particle
+    Particle,
+    Player
   };
 })();

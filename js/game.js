@@ -17,6 +17,12 @@ window.BonsaiGame = class BonsaiGame {
     this.harmony = this.cfg.HARMONY_START;
 
     this.tree = new this.entities.BonsaiTree(this.cfg.WIDTH * 0.5, 455);
+    this.platforms = [
+      { x: 0, y: 485, w: this.cfg.WIDTH, h: 115 }, // Solid terrace ground
+      { x: 180, y: 395, w: 130, h: 14 },            // Left garden step
+      { x: 640, y: 395, w: 130, h: 14 }             // Right garden step
+    ];
+    this.player = new this.entities.Player(120, 445);
     this.targets = [];
     this.floatingTexts = [];
     this.particles = [];
@@ -139,6 +145,7 @@ window.BonsaiGame = class BonsaiGame {
 
     this.elapsed += dt;
     this.tree.update(dt);
+    this.player.update(dt, this.input, this.platforms, this.cfg.WIDTH);
 
     const level = this.levels[this.levelIndex];
 
@@ -303,6 +310,9 @@ window.BonsaiGame = class BonsaiGame {
     // Draw Bonsai Tree
     this.tree.draw(ctx);
 
+    // Draw Player
+    this.player.draw(ctx);
+
     if (this.state === "menu") {
       this._drawTitleScreen(ctx, W, H);
       return;
@@ -371,6 +381,13 @@ window.BonsaiGame = class BonsaiGame {
     // Solid terrace ground
     ctx.fillStyle = "#cfc3ad";
     ctx.fillRect(0, groundY, W, H - groundY);
+
+    // Stepping stone platforms
+    ctx.fillStyle = "#b5a892";
+    for (let i = 1; i < this.platforms.length; i++) {
+      const p = this.platforms[i];
+      ctx.fillRect(p.x, p.y, p.w, p.h);
+    }
 
     // Terrace stone edge
     ctx.fillStyle = "#a89b84";
