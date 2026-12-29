@@ -94,6 +94,8 @@ window.BonsaiGame = class BonsaiGame {
     this.harmony = Math.max(this.harmony, this.cfg.HARMONY_START);
     this.moves = level.moves !== undefined ? level.moves : 5;
     this.lives = 3;
+    this.activeLane = "lower";
+    this.switches = level.switches ? level.switches.map((s) => ({ ...s, pressed: false })) : [];
     this.lastTerrace = { x: 120, y: 445 };
     this.player.x = this.lastTerrace.x;
     this.player.y = this.lastTerrace.y;
@@ -188,7 +190,11 @@ window.BonsaiGame = class BonsaiGame {
     this.tree.update(dt);
 
     // Cadence matching: update platform solidity, movement & move budget refunds
-    const currentBpm = this.levels[this.levelIndex].bpm;
+    const currentBpm = level.splitLanes
+      ? this.activeLane === "upper"
+        ? level.upperBpm
+        : level.lowerBpm
+      : level.bpm;
     let hasActiveMatch = false;
     for (let i = 1; i < this.platforms.length; i++) {
       const p = this.platforms[i];
@@ -250,6 +256,21 @@ window.BonsaiGame = class BonsaiGame {
     }
 
     const level = this.levels[this.levelIndex];
+
+    // Tab switches active lane metronome on split-lane levels
+    if (level.splitLanes && this.input.consume("switchLane")) {
+      this.activeLane = this.activeLane === "lower" ? "upper" : "lower";
+      const laneBpm = this.activeLane === "upper" ? level.upperBpm : level.lowerBpm;
+      this.beatInterval = 60 / laneBpm;
+      this.floatingTexts.push(
+        new this.entities.FloatingText(
+          this.player.x + 14,
+          this.player.y - 20,
+          `${this.activeLane.toUpperCase()} (${laneBpm} BPM)`,
+          this.cfg.COLORS.accent
+        )
+      );
+    }
 
     // Metronome beat tick & target spawning
     while (this.elapsed >= this.nextBeatTime) {
@@ -314,9 +335,21 @@ window.BonsaiGame = class BonsaiGame {
       }
     }
 
+    // Check exit switches on split-lane levels
+    for (let i = 0; i < this.switches.length; i++) {
+      const sw = this.switches[i];
+      if (!sw.pressed && this.player._overlaps(sw)) {
+        sw.pressed = true;
+        this.floatingTexts.push(
+          new this.entities.FloatingText(sw.x, sw.y - 16, "SWITCH ON!", this.cfg.COLORS.gold)
+        );
+      }
+    }
+
     // Check if player reached the zen exit gate
     const gate = { x: this.cfg.WIDTH - 173, y: 375, w: 76, h: 110 };
-    if (this.player._overlaps(gate)) {
+    const allSwitchesPressed = this.switches.length === 0 || this.switches.every((s) => s.pressed);
+    if (allSwitchesPressed && this.player._overlaps(gate)) {
       this.state = "win";
       return;
     }
@@ -422,6 +455,18 @@ window.BonsaiGame = class BonsaiGame {
     // Draw Branch Knots
     for (let i = 0; i < this.knots.length; i++) {
       this.knots[i].draw(ctx);
+    }
+
+    // Draw exit switches
+    for (let i = 0; i < this.switches.length; i++) {
+      const sw = this.switches[i];
+      ctx.save();
+      ctx.fillStyle = sw.pressed ? this.cfg.COLORS.gold : this.cfg.COLORS.danger;
+      ctx.fillRect(sw.x, sw.y, sw.w, sw.h);
+      ctx.strokeStyle = this.cfg.COLORS.ink;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(sw.x, sw.y, sw.w, sw.h);
+      ctx.restore();
     }
 
     // Draw Player

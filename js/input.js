@@ -7,7 +7,8 @@ window.BonsaiInput = class BonsaiInput {
       pause: false,
       restart: false,
       start: false,
-      jump: false
+      jump: false,
+      switchLane: false
     };
     this.keys = {
       left: false,
@@ -48,6 +49,9 @@ window.BonsaiInput = class BonsaiInput {
     } else if (e.code === "KeyR") {
       e.preventDefault();
       this.actions.restart = true;
+    } else if (e.code === "Tab") {
+      e.preventDefault();
+      this.actions.switchLane = true;
     }
   }
 

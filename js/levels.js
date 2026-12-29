@@ -21,6 +21,25 @@ window.BonsaiLevels = [
     name: "Morning Dew",
     bpm: 75,
     totalTargets: 16,
+    moves: 20,
+    splitLanes: true,
+    upperBpm: 75,
+    lowerBpm: 105,
+    timeLimit: 90,
+    hint: "Press TAB to switch Upper/Lower metronome. Press both exit switches!",
+    platforms: [
+      { x: 0, y: 485, w: 960, h: 115, bpm: 105, solid: true, baseX: 0, moveRange: 0, matchedOnce: true },
+      { x: 140, y: 260, w: 220, h: 18, bpm: 75, solid: true, baseX: 140, moveRange: 0, matchedOnce: false },
+      { x: 430, y: 260, w: 200, h: 18, bpm: 75, solid: true, baseX: 430, moveRange: 30, matchedOnce: false },
+      { x: 680, y: 260, w: 160, h: 18, bpm: 75, solid: true, baseX: 680, moveRange: 0, matchedOnce: false },
+      { x: 260, y: 390, w: 150, h: 18, bpm: 105, solid: false, baseX: 260, moveRange: 35, matchedOnce: false },
+      { x: 540, y: 390, w: 150, h: 18, bpm: 105, solid: false, baseX: 540, moveRange: 35, matchedOnce: false }
+    ],
+    switches: [
+      { x: 750, y: 230, w: 24, h: 30, pressed: false, lane: "upper" },
+      { x: 750, y: 455, w: 24, h: 30, pressed: false, lane: "lower" }
+    ],
+    knots: [],
     subtitle: "The branches awaken. Keep your timing steady."
   },
   {
