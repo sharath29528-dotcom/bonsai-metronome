@@ -18,9 +18,9 @@ window.BonsaiGame = class BonsaiGame {
 
     this.tree = new this.entities.BonsaiTree(this.cfg.WIDTH * 0.5, 455);
     this.platforms = [
-      { x: 0, y: 485, w: this.cfg.WIDTH, h: 115 }, // Solid terrace ground
-      { x: 180, y: 395, w: 130, h: 14 },            // Left garden step
-      { x: 640, y: 395, w: 130, h: 14 }             // Right garden step
+      { x: 0, y: 485, w: this.cfg.WIDTH, h: 115, bpm: 60 }, // Solid terrace ground
+      { x: 180, y: 395, w: 130, h: 18, bpm: 75 },           // Left garden step
+      { x: 640, y: 395, w: 130, h: 18, bpm: 105 }           // Right garden step
     ];
     this.player = new this.entities.Player(120, 445);
     this.targets = [];
@@ -385,11 +385,42 @@ window.BonsaiGame = class BonsaiGame {
     ctx.fillStyle = "#cfc3ad";
     ctx.fillRect(0, groundY, W, H - groundY);
 
-    // Stepping stone platforms
-    ctx.fillStyle = "#b5a892";
+    // Stepping stone tempo platforms
     for (let i = 1; i < this.platforms.length; i++) {
       const p = this.platforms[i];
+      const platBeatInterval = 60 / p.bpm;
+      const beatProgress = (this.elapsed % platBeatInterval) / platBeatInterval;
+      const pulse = Math.max(0, 1 - beatProgress * 3.5); // Sharp pulse on each beat
+      const currentDot = Math.floor(this.elapsed / platBeatInterval) % 4;
+
+      // Platform pulse glow
+      if (pulse > 0) {
+        ctx.fillStyle = `rgba(217, 155, 38, ${(pulse * 0.45).toFixed(2)})`;
+        ctx.fillRect(p.x - 4 * pulse, p.y - 4 * pulse, p.w + 8 * pulse, p.h + 8 * pulse);
+      }
+
+      // Platform body
+      ctx.fillStyle = "#b5a892";
       ctx.fillRect(p.x, p.y, p.w, p.h);
+      ctx.strokeStyle = pulse > 0.2 ? C.gold : C.inkMuted;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(p.x, p.y, p.w, p.h);
+
+      // Target BPM number
+      ctx.fillStyle = C.ink;
+      ctx.font = "bold 12px 'Segoe UI', sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(`${p.bpm} BPM`, p.x + p.w * 0.5, p.y - 16);
+
+      // 4 beat dots
+      for (let d = 0; d < 4; d++) {
+        const dx = p.x + p.w * 0.5 - 21 + d * 14;
+        const dy = p.y - 7;
+        ctx.fillStyle = d === currentDot ? C.gold : "rgba(43, 38, 35, 0.25)";
+        ctx.beginPath();
+        ctx.arc(dx, dy, d === currentDot ? 4 : 3, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
     // Terrace stone edge
