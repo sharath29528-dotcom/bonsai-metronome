@@ -47,6 +47,18 @@ window.BonsaiLevels = [
     name: "Summer Canopy",
     bpm: 90,
     totalTargets: 20,
+    moves: 22,
+    tempoShift: true,
+    shiftInterval: 8,
+    shiftWarning: 2,
+    hint: "Watch for the 2s warning! Shifting platforms change BPM every 8s.",
+    platforms: [
+      { x: 0, y: 485, w: 960, h: 115, bpm: 90, solid: true, baseX: 0, moveRange: 0, matchedOnce: true },
+      { x: 160, y: 400, w: 130, h: 18, bpm: 90, altBpm: 60, solid: true, baseX: 160, moveRange: 35, matchedOnce: false },
+      { x: 400, y: 335, w: 130, h: 18, bpm: 60, altBpm: 90, solid: false, baseX: 400, moveRange: 45, matchedOnce: false },
+      { x: 640, y: 385, w: 130, h: 18, bpm: 90, altBpm: 120, solid: true, baseX: 640, moveRange: 40, matchedOnce: false }
+    ],
+    knots: [],
     subtitle: "Sunlight pours in. Prune and nurture with precision."
   },
   {

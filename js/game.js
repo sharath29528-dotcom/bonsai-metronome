@@ -82,6 +82,22 @@ window.BonsaiGame = class BonsaiGame {
   startLevel(index) {
     this.levelIndex = index;
     const level = this.levels[this.levelIndex];
+
+    // Level 3 Tempo Shifts: swap platform BPMs every shiftInterval (8s)
+    if (level.tempoShift && level.shiftInterval) {
+      const shiftIndex = Math.floor(this.elapsed / level.shiftInterval);
+      if (shiftIndex > this.lastShiftIndex) {
+        this.lastShiftIndex = shiftIndex;
+        for (let i = 1; i < this.platforms.length; i++) {
+          const p = this.platforms[i];
+          if (p.altBpm !== undefined) {
+            const prev = p.bpm;
+            p.bpm = p.altBpm;
+            p.altBpm = prev;
+          }
+        }
+      }
+    }
     this.beatInterval = 60 / level.bpm;
     this.elapsed = 0;
     this.beatCount = 0;
@@ -94,6 +110,7 @@ window.BonsaiGame = class BonsaiGame {
     this.harmony = Math.max(this.harmony, this.cfg.HARMONY_START);
     this.moves = level.moves !== undefined ? level.moves : 5;
     this.lives = 3;
+    this.lastShiftIndex = 0;
     this.activeLane = "lower";
     this.switches = level.switches ? level.switches.map((s) => ({ ...s, pressed: false })) : [];
     this.lastTerrace = { x: 120, y: 445 };
@@ -256,6 +273,22 @@ window.BonsaiGame = class BonsaiGame {
     }
 
     const level = this.levels[this.levelIndex];
+
+    // Level 3 Tempo Shifts: swap platform BPMs every shiftInterval (8s)
+    if (level.tempoShift && level.shiftInterval) {
+      const shiftIndex = Math.floor(this.elapsed / level.shiftInterval);
+      if (shiftIndex > this.lastShiftIndex) {
+        this.lastShiftIndex = shiftIndex;
+        for (let i = 1; i < this.platforms.length; i++) {
+          const p = this.platforms[i];
+          if (p.altBpm !== undefined) {
+            const prev = p.bpm;
+            p.bpm = p.altBpm;
+            p.altBpm = prev;
+          }
+        }
+      }
+    }
 
     // Tab switches active lane metronome on split-lane levels
     if (level.splitLanes && this.input.consume("switchLane")) {
@@ -556,15 +589,22 @@ window.BonsaiGame = class BonsaiGame {
       }
 
       // Platform body: solid when matched, faded ghost otherwise
+      const lvl = this.levels[this.levelIndex];
+      const timeInShift = lvl.tempoShift && lvl.shiftInterval ? this.elapsed % lvl.shiftInterval : 0;
+      const isWarning =
+        lvl.tempoShift &&
+        p.altBpm !== undefined &&
+        lvl.shiftInterval - timeInShift <= (lvl.shiftWarning || 2);
+
       ctx.save();
       if (!p.solid) {
         ctx.globalAlpha = 0.32;
         ctx.setLineDash([5, 4]);
       }
-      ctx.fillStyle = "#b5a892";
+      ctx.fillStyle = isWarning ? "#d99b26" : "#b5a892";
       ctx.fillRect(p.x, p.y, p.w, p.h);
-      ctx.strokeStyle = p.solid && pulse > 0.2 ? C.gold : C.inkMuted;
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = isWarning ? C.danger : p.solid && pulse > 0.2 ? C.gold : C.inkMuted;
+      ctx.lineWidth = isWarning ? 2.5 : 1.5;
       ctx.strokeRect(p.x, p.y, p.w, p.h);
       ctx.restore();
 
