@@ -297,6 +297,9 @@ window.BonsaiGame = class BonsaiGame {
     ctx.arc(W * 0.5, 250, 165, 0, Math.PI * 2);
     ctx.fill();
 
+    // Calm bonsai terrace with solid ground and exit gate
+    this._drawTerrace(ctx, W, H);
+
     // Draw Bonsai Tree
     this.tree.draw(ctx);
 
@@ -348,6 +351,55 @@ window.BonsaiGame = class BonsaiGame {
         `All 5 Levels Complete! Score: ${this.score} • Max Combo: ${this.maxCombo}x`
       );
     }
+  }
+
+  _drawTerrace(ctx, W, H) {
+    const C = this.cfg.COLORS;
+    const groundY = 485;
+
+    ctx.save();
+    // Distant misty hills
+    ctx.fillStyle = "rgba(76, 124, 78, 0.14)";
+    ctx.beginPath();
+    ctx.moveTo(0, groundY);
+    ctx.quadraticCurveTo(W * 0.25, groundY - 85, W * 0.55, groundY - 30);
+    ctx.quadraticCurveTo(W * 0.8, groundY - 95, W, groundY - 25);
+    ctx.lineTo(W, groundY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Solid terrace ground
+    ctx.fillStyle = "#cfc3ad";
+    ctx.fillRect(0, groundY, W, H - groundY);
+
+    // Terrace stone edge
+    ctx.fillStyle = "#a89b84";
+    ctx.fillRect(0, groundY, W, 10);
+
+    // Subtle stone tiles on terrace
+    ctx.strokeStyle = "rgba(43, 38, 35, 0.12)";
+    ctx.lineWidth = 1.5;
+    for (let x = 80; x < W; x += 120) {
+      ctx.beginPath();
+      ctx.moveTo(x, groundY + 10);
+      ctx.lineTo(x - 24, H);
+      ctx.stroke();
+    }
+
+    // Zen garden exit gate (right side of terrace)
+    const gx = W - 135;
+    const gy = groundY;
+    ctx.fillStyle = C.barkDark;
+    // Left & right pillars
+    ctx.fillRect(gx - 38, gy - 110, 12, 110);
+    ctx.fillRect(gx + 26, gy - 110, 12, 110);
+    // Lower crossbeam
+    ctx.fillRect(gx - 48, gy - 84, 96, 9);
+    // Top curved lintel
+    ctx.fillStyle = C.bark;
+    ctx.fillRect(gx - 56, gy - 116, 112, 12);
+
+    ctx.restore();
   }
 
   _drawMetronome(ctx) {
