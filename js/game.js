@@ -56,6 +56,8 @@ window.BonsaiGame = class BonsaiGame {
 
     // Web Audio API context (lazy-initialized on user gesture)
     this.audioCtx = null;
+    this.muted = false;
+    this.showHelp = false;
 
     // Level select & persistent progress
     this.progress = this._loadProgress();
@@ -98,6 +100,7 @@ window.BonsaiGame = class BonsaiGame {
       this.progress.unlockedLevel = lvl.id + 1;
     }
     this._saveProgress();
+    this._playBeep(660, 0.12, "triangle", 0.16);
     this.state = nextState;
   }
 
@@ -114,19 +117,24 @@ window.BonsaiGame = class BonsaiGame {
   }
 
   _playTick(isAccent) {
-    if (!this.audioCtx || this.audioCtx.state !== "running") return;
+    if (this.muted || !this.audioCtx || this.audioCtx.state !== "running") return;
+    this._playBeep(isAccent ? 880 : 660, 0.06, "triangle", 0.12);
+  }
+
+  _playBeep(freq, duration, type = "sine", volume = 0.14) {
+    if (this.muted || !this.audioCtx || this.audioCtx.state !== "running") return;
     try {
       const now = this.audioCtx.currentTime;
       const osc = this.audioCtx.createOscillator();
       const gain = this.audioCtx.createGain();
-      osc.type = "triangle";
-      osc.frequency.setValueAtTime(isAccent ? 880 : 660, now);
-      gain.gain.setValueAtTime(0.12, now);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
       osc.connect(gain);
       gain.connect(this.audioCtx.destination);
       osc.start(now);
-      osc.stop(now + 0.065);
+      osc.stop(now + duration + 0.01);
     } catch (_err) {
       // Ignore audio errors gracefully
     }
@@ -220,6 +228,19 @@ window.BonsaiGame = class BonsaiGame {
   }
 
   update(dt) {
+    if (this.input.consume("mute")) {
+      this._initAudio();
+      this.muted = !this.muted;
+    }
+
+    if (this.input.consume("help")) {
+      this.showHelp = !this.showHelp;
+    }
+
+    if (this.showHelp) {
+      return;
+    }
+
     if (this.input.consume("restart")) {
       this._initAudio();
       this.resetGame();
@@ -242,6 +263,11 @@ window.BonsaiGame = class BonsaiGame {
         this._initAudio();
         this.resetGame();
       }
+      return;
+    }
+
+    if (this.showHelp) {
+      this._drawHelpScreen(ctx, W, H);
       return;
     }
 
@@ -333,6 +359,7 @@ window.BonsaiGame = class BonsaiGame {
     }
 
     if (hitHazard) {
+      this._playBeep(180, 0.14, "sawtooth", 0.15);
       this.lives -= 1;
       if (this.lives <= 0) {
         this.state = "lose";
@@ -524,6 +551,7 @@ window.BonsaiGame = class BonsaiGame {
     this.resolvedTargets++;
 
     if (bestDiff <= this.cfg.PERFECT_WINDOW) {
+      this._playBeep(520, 0.08, "sine", 0.14);
       bestTarget.hitResult = "PERFECT";
       this.combo++;
       this.maxCombo = Math.max(this.maxCombo, this.combo);
@@ -645,6 +673,11 @@ window.BonsaiGame = class BonsaiGame {
     // Draw Metronome & HUD
     this._drawMetronome(ctx);
     this._drawHUD(ctx, W, H);
+
+    if (this.showHelp) {
+      this._drawHelpScreen(ctx, W, H);
+      return;
+    }
 
     if (this.state === "paused") {
       this._drawOverlay(ctx, W, H, "PAUSED", "Press P or ESC to resume • R to restart");
@@ -894,8 +927,8 @@ window.BonsaiGame = class BonsaiGame {
     // Bottom hint
     ctx.fillStyle = C.inkMuted;
     ctx.font = "13px 'Segoe UI', sans-serif";
-    const hintText = lvl.hint || "SPACE / Click on the beat • P: Pause • R: Restart";
-    ctx.fillText(hintText, W * 0.5, H - 18);
+    const hintText = lvl.hint || "SPACE / Click on the beat • P: Pause • R: Restart • H: Help • M: Mute";
+    ctx.fillText(`${hintText} ${this.muted ? "[MUTED]" : ""}`, W * 0.5, H - 18);
     ctx.restore();
   }
 
@@ -938,6 +971,38 @@ window.BonsaiGame = class BonsaiGame {
       ctx.font = "11px 'Segoe UI', sans-serif";
       ctx.fillText(`Best: ${best}`, bx, by + 16);
     }
+    ctx.restore();
+  }
+
+  _drawHelpScreen(ctx, W, H) {
+    ctx.save();
+    ctx.fillStyle = "rgba(23, 28, 24, 0.86)";
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#f7f1e3";
+    ctx.font = "bold 34px 'Segoe UI', sans-serif";
+    ctx.fillText("How to Play", W * 0.5, 130);
+
+    const lines = [
+      "Left / Right (or A / D) : Move",
+      "Space (or W / Up) : Jump / Beat Action",
+      "Up / Down or Drag : Slide Metronome Weight",
+      "Tab : Switch Upper / Lower Lane",
+      "R : Restart Level",
+      "M : Mute / Unmute Sound",
+      "H : Toggle This Help Screen"
+    ];
+
+    ctx.font = "18px 'Segoe UI', sans-serif";
+    ctx.fillStyle = "#dfd6c5";
+    for (let i = 0; i < lines.length; i++) {
+      ctx.fillText(lines[i], W * 0.5, 200 + i * 38);
+    }
+
+    ctx.fillStyle = this.cfg.COLORS.gold;
+    ctx.font = "bold 16px 'Segoe UI', sans-serif";
+    ctx.fillText("Press H to close", W * 0.5, 500);
     ctx.restore();
   }
 

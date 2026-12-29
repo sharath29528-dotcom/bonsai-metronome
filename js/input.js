@@ -9,7 +9,9 @@ window.BonsaiInput = class BonsaiInput {
       start: false,
       jump: false,
       switchLane: false,
-      selectLevel: 0
+      selectLevel: 0,
+      mute: false,
+      help: false
     };
     this.keys = {
       left: false,
@@ -55,6 +57,12 @@ window.BonsaiInput = class BonsaiInput {
       this.actions.switchLane = true;
     } else if (e.code >= "Digit1" && e.code <= "Digit5") {
       this.actions.selectLevel = parseInt(e.code.replace("Digit", ""), 10);
+    } else if (e.code === "KeyM") {
+      e.preventDefault();
+      this.actions.mute = true;
+    } else if (e.code === "KeyH") {
+      e.preventDefault();
+      this.actions.help = true;
     }
   }
 
