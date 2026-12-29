@@ -88,6 +88,35 @@ window.BonsaiLevels = [
     name: "Zen Master",
     bpm: 120,
     totalTargets: 28,
+    moves: 30,
+    splitLanes: true,
+    upperBpm: 90,
+    lowerBpm: 120,
+    tempoShift: true,
+    shiftInterval: 8,
+    shiftWarning: 2,
+    hint: "FINALE: TAB switches lanes, platforms shift every 8s, hit checkpoints & both switches!",
+    platforms: [
+      { x: 0, y: 485, w: 960, h: 115, bpm: 120, solid: true, baseX: 0, moveRange: 0, matchedOnce: true },
+      { x: 150, y: 260, w: 180, h: 18, bpm: 90, altBpm: 120, solid: true, baseX: 150, moveRange: 25, matchedOnce: false },
+      { x: 390, y: 260, w: 180, h: 18, bpm: 90, solid: true, baseX: 390, moveRange: 0, matchedOnce: false },
+      { x: 640, y: 260, w: 180, h: 18, bpm: 90, altBpm: 120, solid: true, baseX: 640, moveRange: 25, matchedOnce: false },
+      { x: 250, y: 385, w: 140, h: 18, bpm: 120, altBpm: 90, solid: true, baseX: 250, moveRange: 35, matchedOnce: false },
+      { x: 520, y: 385, w: 140, h: 18, bpm: 120, altBpm: 90, solid: true, baseX: 520, moveRange: 35, matchedOnce: false }
+    ],
+    switches: [
+      { x: 750, y: 230, w: 24, h: 30, pressed: false, lane: "upper" },
+      { x: 750, y: 455, w: 24, h: 30, pressed: false, lane: "lower" }
+    ],
+    checkpoints: [
+      { x: 470, y: 220, w: 20, h: 40, reached: false },
+      { x: 470, y: 445, w: 20, h: 40, reached: false }
+    ],
+    knots: [
+      { x: 330, y: 325, cycleSpeed: 2.0, phaseOffset: 0 },
+      { x: 590, y: 325, cycleSpeed: 2.2, phaseOffset: 1.8 },
+      { x: 690, y: 420, cycleSpeed: 2.1, phaseOffset: 3.4 }
+    ],
     subtitle: "Final mastery. Become one with the metronome."
   }
 ];

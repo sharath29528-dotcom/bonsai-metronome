@@ -113,6 +113,7 @@ window.BonsaiGame = class BonsaiGame {
     this.lastShiftIndex = 0;
     this.activeLane = "lower";
     this.switches = level.switches ? level.switches.map((s) => ({ ...s, pressed: false })) : [];
+    this.checkpoints = level.checkpoints ? level.checkpoints.map((c) => ({ ...c, reached: false })) : [];
     this.lastTerrace = { x: 120, y: 445 };
     this.player.x = this.lastTerrace.x;
     this.player.y = this.lastTerrace.y;
@@ -368,6 +369,18 @@ window.BonsaiGame = class BonsaiGame {
       }
     }
 
+    // Checkpoints
+    for (let i = 0; i < this.checkpoints.length; i++) {
+      const cp = this.checkpoints[i];
+      if (!cp.reached && this.player._overlaps(cp)) {
+        cp.reached = true;
+        this.lastTerrace = { x: cp.x, y: cp.y };
+        this.floatingTexts.push(
+          new this.entities.FloatingText(cp.x + 10, cp.y - 16, "CHECKPOINT!", this.cfg.COLORS.accent)
+        );
+      }
+    }
+
     // Check exit switches on split-lane levels
     for (let i = 0; i < this.switches.length; i++) {
       const sw = this.switches[i];
@@ -488,6 +501,22 @@ window.BonsaiGame = class BonsaiGame {
     // Draw Branch Knots
     for (let i = 0; i < this.knots.length; i++) {
       this.knots[i].draw(ctx);
+    }
+
+    // Draw checkpoints
+    for (let i = 0; i < this.checkpoints.length; i++) {
+      const cp = this.checkpoints[i];
+      ctx.save();
+      ctx.fillStyle = cp.reached ? this.cfg.COLORS.accent : this.cfg.COLORS.inkMuted;
+      ctx.fillRect(cp.x + 8, cp.y, 4, cp.h);
+      ctx.fillStyle = cp.reached ? this.cfg.COLORS.gold : "#d9cbb8";
+      ctx.beginPath();
+      ctx.moveTo(cp.x + 12, cp.y + 2);
+      ctx.lineTo(cp.x + 26, cp.y + 9);
+      ctx.lineTo(cp.x + 12, cp.y + 16);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
     }
 
     // Draw exit switches
