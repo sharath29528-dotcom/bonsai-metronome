@@ -29,6 +29,8 @@ window.BonsaiGame = class BonsaiGame {
 
     // Timing & metronome state
     this.elapsed = 0;
+    this.metronomePhase = 0;
+    this.bpmSlots = [60, 75, 90, 105, 120];
     this.beatInterval = 60 / this.levels[0].bpm;
     this.nextBeatTime = 0;
     this.beatCount = 0;
@@ -144,6 +146,7 @@ window.BonsaiGame = class BonsaiGame {
     }
 
     this.elapsed += dt;
+    this.metronomePhase += dt * (Math.PI / this.beatInterval);
     this.tree.update(dt);
     this.player.update(dt, this.input, this.platforms, this.cfg.WIDTH);
 
@@ -435,9 +438,8 @@ window.BonsaiGame = class BonsaiGame {
     ctx.closePath();
     ctx.fill();
 
-    // Swinging pendulum synced to beatInterval
-    const phase = (this.elapsed / this.beatInterval) * Math.PI;
-    const angle = Math.sin(phase) * 0.48;
+    // Swinging pendulum using accumulated phase so tempo changes do not jump
+    const angle = Math.sin(this.metronomePhase) * 0.48;
 
     ctx.translate(mx, my + 55);
     ctx.rotate(angle);
@@ -445,13 +447,31 @@ window.BonsaiGame = class BonsaiGame {
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.lineTo(0, -100);
+    ctx.lineTo(0, -108);
     ctx.stroke();
 
-    ctx.fillStyle = C.gold;
-    ctx.beginPath();
-    ctx.arc(0, -72, 9, 0, Math.PI * 2);
-    ctx.fill();
+    // 5 weight slots: 60 (highest/slowest), 75, 90, 105, 120 (lowest/fastest)
+    const currentBpm = this.levels[this.levelIndex].bpm;
+    const slotYs = [-96, -80, -64, -48, -32];
+    for (let i = 0; i < this.bpmSlots.length; i++) {
+      const sy = slotYs[i];
+      ctx.strokeStyle = C.inkMuted;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-6, sy);
+      ctx.lineTo(6, sy);
+      ctx.stroke();
+
+      if (this.bpmSlots[i] === currentBpm) {
+        ctx.fillStyle = C.gold;
+        ctx.beginPath();
+        ctx.rect(-10, sy - 7, 20, 14);
+        ctx.fill();
+        ctx.strokeStyle = C.ink;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(-10, sy - 7, 20, 14);
+      }
+    }
     ctx.restore();
   }
 

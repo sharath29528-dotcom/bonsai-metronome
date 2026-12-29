@@ -3,28 +3,28 @@ window.BonsaiLevels = [
   {
     id: 1,
     name: "Spring Sprout",
-    bpm: 72,
+    bpm: 60,
     totalTargets: 12,
     subtitle: "Find the rhythm. Press SPACE or Click on the beat."
   },
   {
     id: 2,
     name: "Morning Dew",
-    bpm: 84,
+    bpm: 75,
     totalTargets: 16,
     subtitle: "The branches awaken. Keep your timing steady."
   },
   {
     id: 3,
     name: "Summer Canopy",
-    bpm: 96,
+    bpm: 90,
     totalTargets: 20,
     subtitle: "Sunlight pours in. Prune and nurture with precision."
   },
   {
     id: 4,
     name: "Autumn Wind",
-    bpm: 108,
+    bpm: 105,
     totalTargets: 24,
     subtitle: "Brisk tempo. Stay calm as the leaves turn."
   },
