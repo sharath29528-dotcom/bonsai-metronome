@@ -601,6 +601,9 @@ window.BonsaiGame = class BonsaiGame {
   _drawHUD(ctx, W, H) {
     const C = this.cfg.COLORS;
     const lvl = this.levels[this.levelIndex];
+    const totalSec = Math.floor(this.elapsed);
+    const mins = String(Math.floor(totalSec / 60)).padStart(2, "0");
+    const secs = String(totalSec % 60).padStart(2, "0");
 
     ctx.save();
     ctx.fillStyle = C.ink;
@@ -611,7 +614,7 @@ window.BonsaiGame = class BonsaiGame {
     ctx.font = "14px 'Segoe UI', sans-serif";
     ctx.fillStyle = C.inkMuted;
     ctx.fillText(
-      `${lvl.bpm} BPM • Targets: ${this.resolvedTargets}/${lvl.totalTargets} • Moves: ${this.moves} • Lives: ${this.lives}`,
+      `BPM: ${lvl.bpm} • Time: ${mins}:${secs} • Moves: ${this.moves} • Lives: ${this.lives}`,
       24,
       58
     );
