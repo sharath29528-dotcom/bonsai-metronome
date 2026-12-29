@@ -15,12 +15,13 @@ window.BonsaiGame = class BonsaiGame {
     this.combo = 0;
     this.maxCombo = 0;
     this.harmony = this.cfg.HARMONY_START;
+    this.moves = 5;
 
     this.tree = new this.entities.BonsaiTree(this.cfg.WIDTH * 0.5, 455);
     this.platforms = [
-      { x: 0, y: 485, w: this.cfg.WIDTH, h: 115, bpm: 60, solid: true, baseX: 0, moveRange: 0 }, // Solid terrace ground
-      { x: 180, y: 395, w: 130, h: 18, bpm: 75, solid: false, baseX: 180, moveRange: 45 },      // Left garden step
-      { x: 640, y: 395, w: 130, h: 18, bpm: 105, solid: false, baseX: 640, moveRange: 45 }      // Right garden step
+      { x: 0, y: 485, w: this.cfg.WIDTH, h: 115, bpm: 60, solid: true, baseX: 0, moveRange: 0, matchedOnce: true }, // Solid terrace ground
+      { x: 180, y: 395, w: 130, h: 18, bpm: 75, solid: false, baseX: 180, moveRange: 45, matchedOnce: false },      // Left garden step
+      { x: 640, y: 395, w: 130, h: 18, bpm: 105, solid: false, baseX: 640, moveRange: 45, matchedOnce: false }      // Right garden step
     ];
     this.player = new this.entities.Player(120, 445);
     this.targets = [];
@@ -85,6 +86,10 @@ window.BonsaiGame = class BonsaiGame {
     this.floatingTexts = [];
     this.particles = [];
     this.harmony = Math.max(this.harmony, this.cfg.HARMONY_START);
+    this.moves = 5;
+    for (let i = 1; i < this.platforms.length; i++) {
+      this.platforms[i].matchedOnce = false;
+    }
     this.state = "playing";
     this.input.clearAll();
   }
@@ -94,6 +99,7 @@ window.BonsaiGame = class BonsaiGame {
     this.combo = 0;
     this.maxCombo = 0;
     this.harmony = this.cfg.HARMONY_START;
+    this.moves = 5;
     this.tree = new this.entities.BonsaiTree(this.cfg.WIDTH * 0.5, 455);
     this.startLevel(0);
   }
@@ -149,11 +155,22 @@ window.BonsaiGame = class BonsaiGame {
     this.metronomePhase += dt * (Math.PI / this.beatInterval);
     this.tree.update(dt);
 
-    // Cadence matching: update platform solidity & movement
+    // Cadence matching: update platform solidity, movement & move budget refunds
     const currentBpm = this.levels[this.levelIndex].bpm;
+    let hasActiveMatch = false;
     for (let i = 1; i < this.platforms.length; i++) {
       const p = this.platforms[i];
       const matches = p.bpm === currentBpm;
+      if (matches) {
+        hasActiveMatch = true;
+        if (!p.matchedOnce) {
+          p.matchedOnce = true;
+          this.moves += 1; // Refund 1 move once on new exact match
+          this.floatingTexts.push(
+            new this.entities.FloatingText(p.x + p.w * 0.5, p.y - 28, "+1 MOVE", this.cfg.COLORS.accent)
+          );
+        }
+      }
       if (!this.player._overlaps(p)) {
         p.solid = matches;
       }
@@ -161,6 +178,11 @@ window.BonsaiGame = class BonsaiGame {
         const cycle = (this.elapsed * Math.PI) / (60 / p.bpm);
         p.x = p.baseX + Math.sin(cycle) * p.moveRange;
       }
+    }
+
+    if (this.moves <= 0 && !hasActiveMatch) {
+      this.state = "lose";
+      return;
     }
 
     this.player.update(dt, this.input, this.platforms, this.cfg.WIDTH);
@@ -539,7 +561,7 @@ window.BonsaiGame = class BonsaiGame {
 
     ctx.font = "14px 'Segoe UI', sans-serif";
     ctx.fillStyle = C.inkMuted;
-    ctx.fillText(`${lvl.bpm} BPM • Targets: ${this.resolvedTargets}/${lvl.totalTargets}`, 24, 58);
+    ctx.fillText(`${lvl.bpm} BPM • Targets: ${this.resolvedTargets}/${lvl.totalTargets} • Moves: ${this.moves}`, 24, 58);
 
     // Score & Combo
     ctx.textAlign = "right";
