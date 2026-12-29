@@ -16,6 +16,8 @@ window.BonsaiGame = class BonsaiGame {
     this.maxCombo = 0;
     this.harmony = this.cfg.HARMONY_START;
     this.moves = 5;
+    this.lives = 3;
+    this.lastTerrace = { x: 120, y: 445 };
 
     this.tree = new this.entities.BonsaiTree(this.cfg.WIDTH * 0.5, 455);
     this.platforms = [
@@ -24,6 +26,10 @@ window.BonsaiGame = class BonsaiGame {
       { x: 640, y: 395, w: 130, h: 18, bpm: 105, solid: false, baseX: 640, moveRange: 45, matchedOnce: false }      // Right garden step
     ];
     this.player = new this.entities.Player(120, 445);
+    this.knots = [
+      new this.entities.BranchKnot(this.tree.nodes[1].x, this.tree.nodes[1].y + 20, 1.8, 0),
+      new this.entities.BranchKnot(this.tree.nodes[3].x, this.tree.nodes[3].y + 20, 1.8, Math.PI)
+    ];
     this.targets = [];
     this.floatingTexts = [];
     this.particles = [];
@@ -87,6 +93,12 @@ window.BonsaiGame = class BonsaiGame {
     this.particles = [];
     this.harmony = Math.max(this.harmony, this.cfg.HARMONY_START);
     this.moves = 5;
+    this.lives = 3;
+    this.lastTerrace = { x: 120, y: 445 };
+    this.player.x = this.lastTerrace.x;
+    this.player.y = this.lastTerrace.y;
+    this.player.vx = 0;
+    this.player.vy = 0;
     for (let i = 1; i < this.platforms.length; i++) {
       this.platforms[i].matchedOnce = false;
     }
@@ -100,6 +112,8 @@ window.BonsaiGame = class BonsaiGame {
     this.maxCombo = 0;
     this.harmony = this.cfg.HARMONY_START;
     this.moves = 5;
+    this.lives = 3;
+    this.lastTerrace = { x: 120, y: 445 };
     this.tree = new this.entities.BonsaiTree(this.cfg.WIDTH * 0.5, 455);
     this.startLevel(0);
   }
@@ -186,6 +200,36 @@ window.BonsaiGame = class BonsaiGame {
     }
 
     this.player.update(dt, this.input, this.platforms, this.cfg.WIDTH);
+
+    // Track last safe terrace position when grounded
+    if (this.player.onGround) {
+      this.lastTerrace.x = this.player.x;
+      this.lastTerrace.y = this.player.y;
+    }
+
+    // Update branch knots & check knot/fall hazard
+    let hitHazard = this.player.y > this.cfg.HEIGHT;
+    for (let i = 0; i < this.knots.length; i++) {
+      this.knots[i].update(this.elapsed);
+      if (this.knots[i].overlaps(this.player)) {
+        hitHazard = true;
+      }
+    }
+
+    if (hitHazard) {
+      this.lives -= 1;
+      if (this.lives <= 0) {
+        this.state = "lose";
+        return;
+      }
+      this.player.x = this.lastTerrace.x;
+      this.player.y = this.lastTerrace.y;
+      this.player.vx = 0;
+      this.player.vy = 0;
+      this.floatingTexts.push(
+        new this.entities.FloatingText(this.player.x, this.player.y - 20, "-1 LIFE", this.cfg.COLORS.danger)
+      );
+    }
 
     const level = this.levels[this.levelIndex];
 
@@ -349,6 +393,11 @@ window.BonsaiGame = class BonsaiGame {
 
     // Draw Bonsai Tree
     this.tree.draw(ctx);
+
+    // Draw Branch Knots
+    for (let i = 0; i < this.knots.length; i++) {
+      this.knots[i].draw(ctx);
+    }
 
     // Draw Player
     this.player.draw(ctx);
@@ -561,7 +610,11 @@ window.BonsaiGame = class BonsaiGame {
 
     ctx.font = "14px 'Segoe UI', sans-serif";
     ctx.fillStyle = C.inkMuted;
-    ctx.fillText(`${lvl.bpm} BPM • Targets: ${this.resolvedTargets}/${lvl.totalTargets} • Moves: ${this.moves}`, 24, 58);
+    ctx.fillText(
+      `${lvl.bpm} BPM • Targets: ${this.resolvedTargets}/${lvl.totalTargets} • Moves: ${this.moves} • Lives: ${this.lives}`,
+      24,
+      58
+    );
 
     // Score & Combo
     ctx.textAlign = "right";

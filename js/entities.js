@@ -333,11 +333,57 @@
     }
   }
 
+  class BranchKnot {
+    constructor(x, y, cycleSpeed, phaseOffset) {
+      this.x = x;
+      this.y = y;
+      this.cycleSpeed = cycleSpeed || 1.6;
+      this.phaseOffset = phaseOffset || 0;
+      this.radius = 8;
+    }
+
+    update(elapsed) {
+      const wave = (Math.sin(elapsed * this.cycleSpeed + this.phaseOffset) + 1) * 0.5;
+      this.radius = 6 + wave * 10; // Grows from 6 to 16 on a visible cycle
+    }
+
+    overlaps(player) {
+      const closestX = Math.max(player.x, Math.min(this.x, player.x + player.w));
+      const closestY = Math.max(player.y, Math.min(this.y, player.y + player.h));
+      const dx = this.x - closestX;
+      const dy = this.y - closestY;
+      return dx * dx + dy * dy < this.radius * this.radius;
+    }
+
+    draw(ctx) {
+      ctx.save();
+      // Visible growth cycle ring
+      ctx.strokeStyle = "rgba(196, 77, 77, 0.45)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, 18, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Knot core
+      ctx.fillStyle = C.barkDark;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = C.danger;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, this.radius * 0.45, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
   window.BonsaiEntities = {
     BonsaiTree,
     BeatTarget,
     FloatingText,
     Particle,
-    Player
+    Player,
+    BranchKnot
   };
 })();
