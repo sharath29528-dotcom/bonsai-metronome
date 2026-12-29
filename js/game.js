@@ -258,11 +258,6 @@ window.BonsaiGame = class BonsaiGame {
       return;
     }
 
-    if (this.showHelp) {
-      this._drawHelpScreen(ctx, W, H);
-      return;
-    }
-
     if (this.state === "paused") {
       if (this.input.consume("pause") || this.input.consume("start")) {
         this.state = "playing";
@@ -297,6 +292,8 @@ window.BonsaiGame = class BonsaiGame {
     this.elapsed += dt;
     this.metronomePhase += dt * (Math.PI / this.beatInterval);
     this.tree.update(dt);
+
+    const level = this.levels[this.levelIndex];
 
     // Cadence matching: update platform solidity, movement & move budget refunds
     const currentBpm = level.splitLanes
@@ -365,8 +362,6 @@ window.BonsaiGame = class BonsaiGame {
         new this.entities.FloatingText(this.player.x, this.player.y - 20, "-1 LIFE", this.cfg.COLORS.danger)
       );
     }
-
-    const level = this.levels[this.levelIndex];
 
     // Level 3 Tempo Shifts: swap platform BPMs every shiftInterval (8s)
     if (level.tempoShift && level.shiftInterval) {
