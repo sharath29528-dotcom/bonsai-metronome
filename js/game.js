@@ -1,0 +1,483 @@
+// Core game loop, state machine, metronome audio & rendering
+window.BonsaiGame = class BonsaiGame {
+  constructor(canvas, input) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext("2d");
+    this.input = input;
+
+    this.cfg = window.BonsaiConfig;
+    this.levels = window.BonsaiLevels;
+    this.entities = window.BonsaiEntities;
+
+    this.state = "TITLE"; // TITLE | PLAYING | PAUSED | LEVEL_COMPLETE | GAME_OVER | VICTORY
+    this.levelIndex = 0;
+    this.score = 0;
+    this.combo = 0;
+    this.maxCombo = 0;
+    this.harmony = this.cfg.HARMONY_START;
+
+    this.tree = new this.entities.BonsaiTree(this.cfg.WIDTH * 0.5, 455);
+    this.targets = [];
+    this.floatingTexts = [];
+    this.particles = [];
+
+    // Timing & metronome state
+    this.elapsed = 0;
+    this.beatInterval = 60 / this.levels[0].bpm;
+    this.nextBeatTime = 0;
+    this.beatCount = 0;
+    this.spawnedTargets = 0;
+    this.resolvedTargets = 0;
+
+    // Web Audio API context (lazy-initialized on user gesture)
+    this.audioCtx = null;
+  }
+
+  _initAudio() {
+    if (!this.audioCtx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) {
+        this.audioCtx = new AudioCtx();
+      }
+    }
+    if (this.audioCtx && this.audioCtx.state === "suspended") {
+      this.audioCtx.resume().catch(() => {});
+    }
+  }
+
+  _playTick(isAccent) {
+    if (!this.audioCtx || this.audioCtx.state !== "running") return;
+    try {
+      const now = this.audioCtx.currentTime;
+      const osc = this.audioCtx.createOscillator();
+      const gain = this.audioCtx.createGain();
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(isAccent ? 880 : 660, now);
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+      osc.connect(gain);
+      gain.connect(this.audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.065);
+    } catch (_err) {
+      // Ignore audio errors gracefully
+    }
+  }
+
+  startLevel(index) {
+    this.levelIndex = index;
+    const level = this.levels[this.levelIndex];
+    this.beatInterval = 60 / level.bpm;
+    this.elapsed = 0;
+    this.beatCount = 0;
+    this.nextBeatTime = this.beatInterval;
+    this.spawnedTargets = 0;
+    this.resolvedTargets = 0;
+    this.targets = [];
+    this.floatingTexts = [];
+    this.particles = [];
+    this.harmony = Math.max(this.harmony, this.cfg.HARMONY_START);
+    this.state = "PLAYING";
+    this.input.clearAll();
+  }
+
+  resetGame() {
+    this.score = 0;
+    this.combo = 0;
+    this.maxCombo = 0;
+    this.harmony = this.cfg.HARMONY_START;
+    this.tree = new this.entities.BonsaiTree(this.cfg.WIDTH * 0.5, 455);
+    this.startLevel(0);
+  }
+
+  update(dt) {
+    if (this.input.consume("restart")) {
+      this._initAudio();
+      this.resetGame();
+      return;
+    }
+
+    if (this.state === "TITLE") {
+      this.tree.update(dt);
+      if (this.input.consume("start") || this.input.consume("beat")) {
+        this._initAudio();
+        this.resetGame();
+      }
+      return;
+    }
+
+    if (this.state === "PAUSED") {
+      if (this.input.consume("pause") || this.input.consume("start")) {
+        this.state = "PLAYING";
+      }
+      return;
+    }
+
+    if (this.state === "LEVEL_COMPLETE") {
+      if (this.input.consume("start") || this.input.consume("beat")) {
+        if (this.levelIndex + 1 < this.levels.length) {
+          this.startLevel(this.levelIndex + 1);
+        } else {
+          this.state = "VICTORY";
+        }
+      }
+      return;
+    }
+
+    if (this.state === "GAME_OVER" || this.state === "VICTORY") {
+      if (this.input.consume("start") || this.input.consume("beat")) {
+        this.resetGame();
+      }
+      return;
+    }
+
+    // PLAYING state
+    if (this.input.consume("pause")) {
+      this.state = "PAUSED";
+      return;
+    }
+
+    this.elapsed += dt;
+    this.tree.update(dt);
+
+    const level = this.levels[this.levelIndex];
+
+    // Metronome beat tick & target spawning
+    while (this.elapsed >= this.nextBeatTime) {
+      this.beatCount++;
+      this._playTick(this.beatCount % 4 === 1);
+
+      // Spawn a target 1 beat ahead so the player sees the ring shrink
+      if (this.spawnedTargets < level.totalTargets) {
+        const nodeIdx = Math.floor(Math.random() * this.tree.nodes.length);
+        const node = this.tree.nodes[nodeIdx];
+        const kinds = ["prune", "water", "bloom"];
+        const kind = kinds[this.spawnedTargets % kinds.length];
+        const targetTime = this.nextBeatTime + this.beatInterval;
+        this.targets.push(
+          new this.entities.BeatTarget(
+            nodeIdx,
+            node.x,
+            node.y,
+            targetTime,
+            this.beatInterval,
+            kind
+          )
+        );
+        this.spawnedTargets++;
+      }
+
+      this.nextBeatTime += this.beatInterval;
+    }
+
+    // Handle player beat input
+    if (this.input.consume("beat")) {
+      this._handleBeatHit();
+    }
+
+    // Check for missed targets
+    for (let i = 0; i < this.targets.length; i++) {
+      const t = this.targets[i];
+      if (!t.resolved && this.elapsed - t.targetTime > this.cfg.GOOD_WINDOW) {
+        t.resolved = true;
+        t.hitResult = "MISS";
+        this.resolvedTargets++;
+        this.combo = 0;
+        this.harmony = Math.max(0, this.harmony - this.cfg.HARMONY_LOSS_MISS);
+        this.floatingTexts.push(
+          new this.entities.FloatingText(t.x, t.y - 20, "MISS", this.cfg.COLORS.danger)
+        );
+      }
+    }
+
+    // Update floating texts & particles
+    for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+      this.floatingTexts[i].update(dt);
+      if (this.floatingTexts[i].life <= 0) {
+        this.floatingTexts.splice(i, 1);
+      }
+    }
+
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      this.particles[i].update(dt);
+      if (this.particles[i].life <= 0) {
+        this.particles.splice(i, 1);
+      }
+    }
+
+    // Check lose / level-complete conditions
+    if (this.harmony <= 0) {
+      this.state = "GAME_OVER";
+      return;
+    }
+
+    if (this.resolvedTargets >= level.totalTargets && this.targets.every((t) => t.resolved)) {
+      if (this.levelIndex + 1 < this.levels.length) {
+        this.state = "LEVEL_COMPLETE";
+      } else {
+        this.state = "VICTORY";
+      }
+    }
+  }
+
+  _handleBeatHit() {
+    // Find earliest unresolved target within GOOD_WINDOW
+    let bestTarget = null;
+    let bestDiff = Infinity;
+
+    for (let i = 0; i < this.targets.length; i++) {
+      const t = this.targets[i];
+      if (t.resolved) continue;
+      const diff = Math.abs(this.elapsed - t.targetTime);
+      if (diff <= this.cfg.GOOD_WINDOW && diff < bestDiff) {
+        bestDiff = diff;
+        bestTarget = t;
+      }
+    }
+
+    if (!bestTarget) {
+      // Early/off-beat tap
+      this.combo = 0;
+      this.floatingTexts.push(
+        new this.entities.FloatingText(this.cfg.WIDTH * 0.5, 160, "OFF BEAT", this.cfg.COLORS.inkMuted)
+      );
+      return;
+    }
+
+    bestTarget.resolved = true;
+    this.resolvedTargets++;
+
+    if (bestDiff <= this.cfg.PERFECT_WINDOW) {
+      bestTarget.hitResult = "PERFECT";
+      this.combo++;
+      this.maxCombo = Math.max(this.maxCombo, this.combo);
+      this.score += this.cfg.SCORE_PERFECT + this.combo * 10;
+      this.harmony = Math.min(this.cfg.HARMONY_MAX, this.harmony + this.cfg.HARMONY_GAIN_PERFECT);
+      this.tree.addGrowth(4);
+      this.floatingTexts.push(
+        new this.entities.FloatingText(bestTarget.x, bestTarget.y - 22, "PERFECT!", this.cfg.COLORS.gold)
+      );
+      this._spawnParticles(bestTarget.x, bestTarget.y, this.cfg.COLORS.blossom, 8);
+    } else {
+      bestTarget.hitResult = "GOOD";
+      this.combo++;
+      this.maxCombo = Math.max(this.maxCombo, this.combo);
+      this.score += this.cfg.SCORE_GOOD + this.combo * 5;
+      this.harmony = Math.min(this.cfg.HARMONY_MAX, this.harmony + this.cfg.HARMONY_GAIN_GOOD);
+      this.tree.addGrowth(2);
+      this.floatingTexts.push(
+        new this.entities.FloatingText(bestTarget.x, bestTarget.y - 22, "GOOD", this.cfg.COLORS.accent)
+      );
+      this._spawnParticles(bestTarget.x, bestTarget.y, this.cfg.COLORS.leafBright, 5);
+    }
+  }
+
+  _spawnParticles(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+      this.particles.push(new this.entities.Particle(x, y, color));
+    }
+  }
+
+  draw() {
+    const ctx = this.ctx;
+    const W = this.cfg.WIDTH;
+    const H = this.cfg.HEIGHT;
+    const C = this.cfg.COLORS;
+
+    // Washi paper background gradient
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, C.bgTop);
+    grad.addColorStop(1, C.bgBottom);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle zen sun circle in background
+    ctx.fillStyle = "rgba(217, 155, 38, 0.10)";
+    ctx.beginPath();
+    ctx.arc(W * 0.5, 250, 165, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Draw Bonsai Tree
+    this.tree.draw(ctx);
+
+    if (this.state === "TITLE") {
+      this._drawTitleScreen(ctx, W, H);
+      return;
+    }
+
+    // Draw active beat targets, particles, floating texts
+    for (let i = 0; i < this.targets.length; i++) {
+      this.targets[i].draw(ctx, this.elapsed);
+    }
+    for (let i = 0; i < this.particles.length; i++) {
+      this.particles[i].draw(ctx);
+    }
+    for (let i = 0; i < this.floatingTexts.length; i++) {
+      this.floatingTexts[i].draw(ctx);
+    }
+
+    // Draw Metronome & HUD
+    this._drawMetronome(ctx);
+    this._drawHUD(ctx, W, H);
+
+    if (this.state === "PAUSED") {
+      this._drawOverlay(ctx, W, H, "PAUSED", "Press P or ESC to resume • R to restart");
+    } else if (this.state === "LEVEL_COMPLETE") {
+      const lvl = this.levels[this.levelIndex];
+      this._drawOverlay(
+        ctx,
+        W,
+        H,
+        `Level ${lvl.id} Complete!`,
+        `${lvl.name} mastered. Press SPACE or Click for Level ${lvl.id + 1}.`
+      );
+    } else if (this.state === "GAME_OVER") {
+      this._drawOverlay(
+        ctx,
+        W,
+        H,
+        "Harmony Lost",
+        `Final Score: ${this.score} • Press SPACE or Click to try again.`
+      );
+    } else if (this.state === "VICTORY") {
+      this._drawOverlay(
+        ctx,
+        W,
+        H,
+        "Zen Master Achieved!",
+        `All 5 Levels Complete! Score: ${this.score} • Max Combo: ${this.maxCombo}x`
+      );
+    }
+  }
+
+  _drawMetronome(ctx) {
+    const mx = 110;
+    const my = 150;
+    const C = this.cfg.COLORS;
+
+    ctx.save();
+    // Metronome body
+    ctx.fillStyle = "rgba(62, 43, 31, 0.12)";
+    ctx.beginPath();
+    ctx.moveTo(mx - 32, my + 70);
+    ctx.lineTo(mx + 32, my + 70);
+    ctx.lineTo(mx + 14, my - 55);
+    ctx.lineTo(mx - 14, my - 55);
+    ctx.closePath();
+    ctx.fill();
+
+    // Swinging pendulum synced to beatInterval
+    const phase = (this.elapsed / this.beatInterval) * Math.PI;
+    const angle = Math.sin(phase) * 0.48;
+
+    ctx.translate(mx, my + 55);
+    ctx.rotate(angle);
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(0, -100);
+    ctx.stroke();
+
+    ctx.fillStyle = C.gold;
+    ctx.beginPath();
+    ctx.arc(0, -72, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  _drawHUD(ctx, W, H) {
+    const C = this.cfg.COLORS;
+    const lvl = this.levels[this.levelIndex];
+
+    ctx.save();
+    ctx.fillStyle = C.ink;
+    ctx.font = "bold 20px 'Segoe UI', sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText(`Level ${lvl.id}/5: ${lvl.name}`, 24, 36);
+
+    ctx.font = "14px 'Segoe UI', sans-serif";
+    ctx.fillStyle = C.inkMuted;
+    ctx.fillText(`${lvl.bpm} BPM • Targets: ${this.resolvedTargets}/${lvl.totalTargets}`, 24, 58);
+
+    // Score & Combo
+    ctx.textAlign = "right";
+    ctx.fillStyle = C.ink;
+    ctx.font = "bold 22px 'Segoe UI', sans-serif";
+    ctx.fillText(`Score: ${this.score}`, W - 24, 36);
+
+    ctx.font = "15px 'Segoe UI', sans-serif";
+    ctx.fillStyle = this.combo >= 5 ? C.gold : C.inkMuted;
+    ctx.fillText(`Combo: ${this.combo}x`, W - 24, 58);
+
+    // Harmony Bar
+    const barW = 220;
+    const barH = 14;
+    const barX = W * 0.5 - barW * 0.5;
+    const barY = 24;
+
+    ctx.fillStyle = "rgba(43, 38, 35, 0.15)";
+    ctx.fillRect(barX, barY, barW, barH);
+
+    const pct = Math.max(0, Math.min(1, this.harmony / this.cfg.HARMONY_MAX));
+    ctx.fillStyle = pct > 0.35 ? C.accent : C.danger;
+    ctx.fillRect(barX, barY, barW * pct, barH);
+
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(barX, barY, barW, barH);
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = C.ink;
+    ctx.font = "bold 12px 'Segoe UI', sans-serif";
+    ctx.fillText(`HARMONY ${Math.round(this.harmony)}%`, W * 0.5, barY + 28);
+
+    // Bottom hint
+    ctx.fillStyle = C.inkMuted;
+    ctx.font = "13px 'Segoe UI', sans-serif";
+    ctx.fillText("SPACE / Click on the beat • P: Pause • R: Restart", W * 0.5, H - 18);
+    ctx.restore();
+  }
+
+  _drawTitleScreen(ctx, W, H) {
+    const C = this.cfg.COLORS;
+    ctx.save();
+    ctx.fillStyle = "rgba(247, 241, 227, 0.84)";
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = C.ink;
+    ctx.font = "bold 52px 'Segoe UI', sans-serif";
+    ctx.fillText("Bonsai Metronome", W * 0.5, 210);
+
+    ctx.fillStyle = C.inkMuted;
+    ctx.font = "20px 'Segoe UI', sans-serif";
+    ctx.fillText("Prune, water, and bloom in harmony with the beat.", W * 0.5, 255);
+
+    ctx.fillStyle = C.accent;
+    ctx.font = "bold 22px 'Segoe UI', sans-serif";
+    ctx.fillText("Press SPACE or Click to Begin", W * 0.5, 345);
+
+    ctx.fillStyle = C.inkMuted;
+    ctx.font = "15px 'Segoe UI', sans-serif";
+    ctx.fillText("5 Levels • 960x600 • Keyboard & Mouse", W * 0.5, 390);
+    ctx.restore();
+  }
+
+  _drawOverlay(ctx, W, H, title, subtitle) {
+    const C = this.cfg.COLORS;
+    ctx.save();
+    ctx.fillStyle = "rgba(23, 28, 24, 0.68)";
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#f7f1e3";
+    ctx.font = "bold 40px 'Segoe UI', sans-serif";
+    ctx.fillText(title, W * 0.5, H * 0.5 - 20);
+
+    ctx.fillStyle = "#dfd6c5";
+    ctx.font = "18px 'Segoe UI', sans-serif";
+    ctx.fillText(subtitle, W * 0.5, H * 0.5 + 24);
+    ctx.restore();
+  }
+};
