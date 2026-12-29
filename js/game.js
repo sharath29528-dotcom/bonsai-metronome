@@ -46,6 +46,49 @@ window.BonsaiGame = class BonsaiGame {
 
     // Web Audio API context (lazy-initialized on user gesture)
     this.audioCtx = null;
+
+    // Level select & persistent progress
+    this.progress = this._loadProgress();
+  }
+
+  _loadProgress() {
+    try {
+      const raw = window.localStorage.getItem("bonsai_metronome_progress");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          unlockedLevel: Math.max(1, Math.min(this.cfg.MAX_LEVELS, parsed.unlockedLevel || 1)),
+          bestScores: parsed.bestScores || {}
+        };
+      }
+    } catch (_err) {
+      // Ignore storage errors
+    }
+    return { unlockedLevel: 1, bestScores: {} };
+  }
+
+  _saveProgress() {
+    try {
+      window.localStorage.setItem("bonsai_metronome_progress", JSON.stringify(this.progress));
+    } catch (_err) {
+      // Ignore storage errors
+    }
+  }
+
+  _completeLevel(nextState) {
+    const lvl = this.levels[this.levelIndex];
+    const moveBonus = Math.max(0, this.moves) * 25;
+    this.score += moveBonus;
+
+    const prevBest = this.progress.bestScores[lvl.id] || 0;
+    if (this.score > prevBest) {
+      this.progress.bestScores[lvl.id] = this.score;
+    }
+    if (lvl.id >= this.progress.unlockedLevel && lvl.id < this.cfg.MAX_LEVELS) {
+      this.progress.unlockedLevel = lvl.id + 1;
+    }
+    this._saveProgress();
+    this.state = nextState;
   }
 
   _initAudio() {
@@ -165,6 +208,16 @@ window.BonsaiGame = class BonsaiGame {
 
     if (this.state === "menu") {
       this.tree.update(dt);
+      const picked = this.input.consume("selectLevel");
+      if (picked >= 1 && picked <= this.progress.unlockedLevel) {
+        this._initAudio();
+        this.score = 0;
+        this.combo = 0;
+        this.maxCombo = 0;
+        this.harmony = this.cfg.HARMONY_START;
+        this.startLevel(picked - 1);
+        return;
+      }
       if (this.input.consume("start") || this.input.consume("beat")) {
         this._initAudio();
         this.resetGame();
@@ -396,7 +449,7 @@ window.BonsaiGame = class BonsaiGame {
     const gate = { x: this.cfg.WIDTH - 173, y: 375, w: 76, h: 110 };
     const allSwitchesPressed = this.switches.length === 0 || this.switches.every((s) => s.pressed);
     if (allSwitchesPressed && this.player._overlaps(gate)) {
-      this.state = "win";
+      this._completeLevel(this.levelIndex + 1 < this.levels.length ? "level_complete" : "win");
       return;
     }
 
@@ -407,11 +460,7 @@ window.BonsaiGame = class BonsaiGame {
     }
 
     if (this.resolvedTargets >= level.totalTargets && this.targets.every((t) => t.resolved)) {
-      if (this.levelIndex + 1 < this.levels.length) {
-        this.state = "level_complete";
-      } else {
-        this.state = "win";
-      }
+      this._completeLevel(this.levelIndex + 1 < this.levels.length ? "level_complete" : "win");
     }
   }
 
@@ -819,7 +868,24 @@ window.BonsaiGame = class BonsaiGame {
 
     ctx.fillStyle = C.inkMuted;
     ctx.font = "15px 'Segoe UI', sans-serif";
-    ctx.fillText("5 Levels • 960x600 • Keyboard & Mouse", W * 0.5, 390);
+    ctx.fillText("5 Levels • 960x600 • Press 1-5 to Select Unlocked Level", W * 0.5, 390);
+
+    // Level select badges
+    const startX = W * 0.5 - 220;
+    for (let i = 0; i < this.levels.length; i++) {
+      const lvl = this.levels[i];
+      const unlocked = lvl.id <= this.progress.unlockedLevel;
+      const bx = startX + i * 110;
+      const by = 430;
+      ctx.fillStyle = unlocked ? C.accent : "rgba(43, 38, 35, 0.2)";
+      ctx.fillRect(bx - 42, by - 18, 84, 44);
+      ctx.fillStyle = unlocked ? "#ffffff" : C.inkMuted;
+      ctx.font = "bold 13px 'Segoe UI', sans-serif";
+      ctx.fillText(`L${lvl.id}${unlocked ? "" : " 🔒"}`, bx, by);
+      const best = this.progress.bestScores[lvl.id] || 0;
+      ctx.font = "11px 'Segoe UI', sans-serif";
+      ctx.fillText(`Best: ${best}`, bx, by + 16);
+    }
     ctx.restore();
   }
 

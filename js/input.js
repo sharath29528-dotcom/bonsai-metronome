@@ -8,7 +8,8 @@ window.BonsaiInput = class BonsaiInput {
       restart: false,
       start: false,
       jump: false,
-      switchLane: false
+      switchLane: false,
+      selectLevel: 0
     };
     this.keys = {
       left: false,
@@ -52,6 +53,8 @@ window.BonsaiInput = class BonsaiInput {
     } else if (e.code === "Tab") {
       e.preventDefault();
       this.actions.switchLane = true;
+    } else if (e.code >= "Digit1" && e.code <= "Digit5") {
+      this.actions.selectLevel = parseInt(e.code.replace("Digit", ""), 10);
     }
   }
 
