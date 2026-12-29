@@ -92,22 +92,34 @@ window.BonsaiGame = class BonsaiGame {
     this.floatingTexts = [];
     this.particles = [];
     this.harmony = Math.max(this.harmony, this.cfg.HARMONY_START);
-    this.moves = 5;
+    this.moves = level.moves !== undefined ? level.moves : 5;
     this.lives = 3;
     this.lastTerrace = { x: 120, y: 445 };
     this.player.x = this.lastTerrace.x;
     this.player.y = this.lastTerrace.y;
     this.player.vx = 0;
     this.player.vy = 0;
-    for (let i = 1; i < this.platforms.length; i++) {
-      this.platforms[i].x = this.platforms[i].baseX;
-      this.platforms[i].solid = false;
-      this.platforms[i].matchedOnce = false;
+
+    if (level.platforms) {
+      this.platforms = level.platforms.map((p) => ({ ...p }));
+    } else {
+      for (let i = 1; i < this.platforms.length; i++) {
+        this.platforms[i].x = this.platforms[i].baseX;
+        this.platforms[i].solid = false;
+        this.platforms[i].matchedOnce = false;
+      }
     }
-    this.knots = [
-      new this.entities.BranchKnot(this.tree.nodes[1].x, this.tree.nodes[1].y + 20, 1.8, 0),
-      new this.entities.BranchKnot(this.tree.nodes[3].x, this.tree.nodes[3].y + 20, 1.8, Math.PI)
-    ];
+
+    if (level.knots) {
+      this.knots = level.knots.map(
+        (k) => new this.entities.BranchKnot(k.x, k.y, k.cycleSpeed, k.phaseOffset)
+      );
+    } else {
+      this.knots = [
+        new this.entities.BranchKnot(this.tree.nodes[1].x, this.tree.nodes[1].y + 20, 1.8, 0),
+        new this.entities.BranchKnot(this.tree.nodes[3].x, this.tree.nodes[3].y + 20, 1.8, Math.PI)
+      ];
+    }
     this.state = "playing";
     this.input.clearAll();
   }
@@ -667,7 +679,8 @@ window.BonsaiGame = class BonsaiGame {
     // Bottom hint
     ctx.fillStyle = C.inkMuted;
     ctx.font = "13px 'Segoe UI', sans-serif";
-    ctx.fillText("SPACE / Click on the beat • P: Pause • R: Restart", W * 0.5, H - 18);
+    const hintText = lvl.hint || "SPACE / Click on the beat • P: Pause • R: Restart";
+    ctx.fillText(hintText, W * 0.5, H - 18);
     ctx.restore();
   }
 
