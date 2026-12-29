@@ -31,6 +31,10 @@ window.BonsaiGame = class BonsaiGame {
       new this.entities.BranchKnot(this.tree.nodes[3].x, this.tree.nodes[3].y + 20, 1.8, Math.PI)
     ];
     this.targets = [];
+    this.switches = [];
+    this.checkpoints = [];
+    this.lastShiftIndex = 0;
+    this.activeLane = "lower";
     this.floatingTexts = [];
     this.particles = [];
     this.ambientLeaves = [];
@@ -143,22 +147,6 @@ window.BonsaiGame = class BonsaiGame {
   startLevel(index) {
     this.levelIndex = index;
     const level = this.levels[this.levelIndex];
-
-    // Level 3 Tempo Shifts: swap platform BPMs every shiftInterval (8s)
-    if (level.tempoShift && level.shiftInterval) {
-      const shiftIndex = Math.floor(this.elapsed / level.shiftInterval);
-      if (shiftIndex > this.lastShiftIndex) {
-        this.lastShiftIndex = shiftIndex;
-        for (let i = 1; i < this.platforms.length; i++) {
-          const p = this.platforms[i];
-          if (p.altBpm !== undefined) {
-            const prev = p.bpm;
-            p.bpm = p.altBpm;
-            p.altBpm = prev;
-          }
-        }
-      }
-    }
     this.beatInterval = 60 / level.bpm;
     this.elapsed = 0;
     this.beatCount = 0;
@@ -166,6 +154,10 @@ window.BonsaiGame = class BonsaiGame {
     this.spawnedTargets = 0;
     this.resolvedTargets = 0;
     this.targets = [];
+    this.switches = [];
+    this.checkpoints = [];
+    this.lastShiftIndex = 0;
+    this.activeLane = "lower";
     this.floatingTexts = [];
     this.particles = [];
     this.ambientLeaves = [];
