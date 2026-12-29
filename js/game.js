@@ -18,9 +18,9 @@ window.BonsaiGame = class BonsaiGame {
 
     this.tree = new this.entities.BonsaiTree(this.cfg.WIDTH * 0.5, 455);
     this.platforms = [
-      { x: 0, y: 485, w: this.cfg.WIDTH, h: 115, bpm: 60 }, // Solid terrace ground
-      { x: 180, y: 395, w: 130, h: 18, bpm: 75 },           // Left garden step
-      { x: 640, y: 395, w: 130, h: 18, bpm: 105 }           // Right garden step
+      { x: 0, y: 485, w: this.cfg.WIDTH, h: 115, bpm: 60, solid: true, baseX: 0, moveRange: 0 }, // Solid terrace ground
+      { x: 180, y: 395, w: 130, h: 18, bpm: 75, solid: false, baseX: 180, moveRange: 45 },      // Left garden step
+      { x: 640, y: 395, w: 130, h: 18, bpm: 105, solid: false, baseX: 640, moveRange: 45 }      // Right garden step
     ];
     this.player = new this.entities.Player(120, 445);
     this.targets = [];
@@ -148,6 +148,21 @@ window.BonsaiGame = class BonsaiGame {
     this.elapsed += dt;
     this.metronomePhase += dt * (Math.PI / this.beatInterval);
     this.tree.update(dt);
+
+    // Cadence matching: update platform solidity & movement
+    const currentBpm = this.levels[this.levelIndex].bpm;
+    for (let i = 1; i < this.platforms.length; i++) {
+      const p = this.platforms[i];
+      const matches = p.bpm === currentBpm;
+      if (!this.player._overlaps(p)) {
+        p.solid = matches;
+      }
+      if (p.solid && p.moveRange > 0) {
+        const cycle = (this.elapsed * Math.PI) / (60 / p.bpm);
+        p.x = p.baseX + Math.sin(cycle) * p.moveRange;
+      }
+    }
+
     this.player.update(dt, this.input, this.platforms, this.cfg.WIDTH);
 
     const level = this.levels[this.levelIndex];
@@ -393,18 +408,24 @@ window.BonsaiGame = class BonsaiGame {
       const pulse = Math.max(0, 1 - beatProgress * 3.5); // Sharp pulse on each beat
       const currentDot = Math.floor(this.elapsed / platBeatInterval) % 4;
 
-      // Platform pulse glow
-      if (pulse > 0) {
+      // Platform pulse glow (only when solid)
+      if (p.solid && pulse > 0) {
         ctx.fillStyle = `rgba(217, 155, 38, ${(pulse * 0.45).toFixed(2)})`;
         ctx.fillRect(p.x - 4 * pulse, p.y - 4 * pulse, p.w + 8 * pulse, p.h + 8 * pulse);
       }
 
-      // Platform body
+      // Platform body: solid when matched, faded ghost otherwise
+      ctx.save();
+      if (!p.solid) {
+        ctx.globalAlpha = 0.32;
+        ctx.setLineDash([5, 4]);
+      }
       ctx.fillStyle = "#b5a892";
       ctx.fillRect(p.x, p.y, p.w, p.h);
-      ctx.strokeStyle = pulse > 0.2 ? C.gold : C.inkMuted;
+      ctx.strokeStyle = p.solid && pulse > 0.2 ? C.gold : C.inkMuted;
       ctx.lineWidth = 1.5;
       ctx.strokeRect(p.x, p.y, p.w, p.h);
+      ctx.restore();
 
       // Target BPM number
       ctx.fillStyle = C.ink;

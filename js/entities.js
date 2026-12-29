@@ -276,6 +276,7 @@
 
       for (let i = 0; i < platforms.length; i++) {
         const p = platforms[i];
+        if (p.solid === false) continue;
         if (this._overlaps(p)) {
           if (this.vx > 0) {
             this.x = p.x - this.w;
@@ -290,6 +291,7 @@
       this.onGround = false;
       for (let i = 0; i < platforms.length; i++) {
         const p = platforms[i];
+        if (p.solid === false) continue;
         if (this._overlaps(p)) {
           if (this.vy > 0) {
             this.y = p.y - this.h;
