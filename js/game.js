@@ -33,6 +33,16 @@ window.BonsaiGame = class BonsaiGame {
     this.targets = [];
     this.floatingTexts = [];
     this.particles = [];
+    this.ambientLeaves = [];
+    for (let i = 0; i < 14; i++) {
+      this.ambientLeaves.push({
+        x: Math.random() * this.cfg.WIDTH,
+        y: Math.random() * this.cfg.HEIGHT,
+        vy: 18 + Math.random() * 20,
+        swayOffset: Math.random() * Math.PI * 2,
+        size: 3 + Math.random() * 3
+      });
+    }
 
     // Timing & metronome state
     this.elapsed = 0;
@@ -150,6 +160,16 @@ window.BonsaiGame = class BonsaiGame {
     this.targets = [];
     this.floatingTexts = [];
     this.particles = [];
+    this.ambientLeaves = [];
+    for (let i = 0; i < 14; i++) {
+      this.ambientLeaves.push({
+        x: Math.random() * this.cfg.WIDTH,
+        y: Math.random() * this.cfg.HEIGHT,
+        vy: 18 + Math.random() * 20,
+        swayOffset: Math.random() * Math.PI * 2,
+        size: 3 + Math.random() * 3
+      });
+    }
     this.harmony = Math.max(this.harmony, this.cfg.HARMONY_START);
     this.moves = level.moves !== undefined ? level.moves : 5;
     this.lives = 3;
@@ -275,6 +295,7 @@ window.BonsaiGame = class BonsaiGame {
         if (!p.matchedOnce) {
           p.matchedOnce = true;
           this.moves += 1; // Refund 1 move once on new exact match
+          this._spawnParticles(p.x + p.w * 0.5, p.y, this.cfg.COLORS.gold, 10);
           this.floatingTexts.push(
             new this.entities.FloatingText(p.x + p.w * 0.5, p.y - 28, "+1 MOVE", this.cfg.COLORS.accent)
           );
@@ -404,6 +425,17 @@ window.BonsaiGame = class BonsaiGame {
         this.floatingTexts.push(
           new this.entities.FloatingText(t.x, t.y - 20, "MISS", this.cfg.COLORS.danger)
         );
+      }
+    }
+
+    // Update falling ambient leaves
+    for (let i = 0; i < this.ambientLeaves.length; i++) {
+      const leaf = this.ambientLeaves[i];
+      leaf.y += leaf.vy * dt;
+      leaf.x += Math.sin(this.elapsed * 1.5 + leaf.swayOffset) * 18 * dt;
+      if (leaf.y > this.cfg.HEIGHT) {
+        leaf.y = -10;
+        leaf.x = Math.random() * this.cfg.WIDTH;
       }
     }
 
@@ -588,6 +620,17 @@ window.BonsaiGame = class BonsaiGame {
       return;
     }
 
+    // Draw falling ambient leaves
+    ctx.save();
+    ctx.fillStyle = "rgba(233, 143, 163, 0.55)";
+    for (let i = 0; i < this.ambientLeaves.length; i++) {
+      const leaf = this.ambientLeaves[i];
+      ctx.beginPath();
+      ctx.ellipse(leaf.x, leaf.y, leaf.size, leaf.size * 0.55, this.elapsed + leaf.swayOffset, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
     // Draw active beat targets, particles, floating texts
     for (let i = 0; i < this.targets.length; i++) {
       this.targets[i].draw(ctx, this.elapsed);
@@ -638,7 +681,16 @@ window.BonsaiGame = class BonsaiGame {
     const groundY = 485;
 
     ctx.save();
-    // Distant misty hills
+    // Soft terrace background layers (far & near misty hills)
+    ctx.fillStyle = "rgba(76, 124, 78, 0.08)";
+    ctx.beginPath();
+    ctx.moveTo(0, groundY);
+    ctx.quadraticCurveTo(W * 0.3, groundY - 125, W * 0.65, groundY - 55);
+    ctx.quadraticCurveTo(W * 0.85, groundY - 110, W, groundY - 45);
+    ctx.lineTo(W, groundY);
+    ctx.closePath();
+    ctx.fill();
+
     ctx.fillStyle = "rgba(76, 124, 78, 0.14)";
     ctx.beginPath();
     ctx.moveTo(0, groundY);
