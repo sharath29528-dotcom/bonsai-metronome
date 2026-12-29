@@ -9,7 +9,7 @@ window.BonsaiGame = class BonsaiGame {
     this.levels = window.BonsaiLevels;
     this.entities = window.BonsaiEntities;
 
-    this.state = "TITLE"; // TITLE | PLAYING | PAUSED | LEVEL_COMPLETE | GAME_OVER | VICTORY
+    this.state = "menu"; // menu | playing | paused | level_complete | win | lose
     this.levelIndex = 0;
     this.score = 0;
     this.combo = 0;
@@ -77,7 +77,7 @@ window.BonsaiGame = class BonsaiGame {
     this.floatingTexts = [];
     this.particles = [];
     this.harmony = Math.max(this.harmony, this.cfg.HARMONY_START);
-    this.state = "PLAYING";
+    this.state = "playing";
     this.input.clearAll();
   }
 
@@ -97,7 +97,7 @@ window.BonsaiGame = class BonsaiGame {
       return;
     }
 
-    if (this.state === "TITLE") {
+    if (this.state === "menu") {
       this.tree.update(dt);
       if (this.input.consume("start") || this.input.consume("beat")) {
         this._initAudio();
@@ -106,34 +106,34 @@ window.BonsaiGame = class BonsaiGame {
       return;
     }
 
-    if (this.state === "PAUSED") {
+    if (this.state === "paused") {
       if (this.input.consume("pause") || this.input.consume("start")) {
-        this.state = "PLAYING";
+        this.state = "playing";
       }
       return;
     }
 
-    if (this.state === "LEVEL_COMPLETE") {
+    if (this.state === "level_complete") {
       if (this.input.consume("start") || this.input.consume("beat")) {
         if (this.levelIndex + 1 < this.levels.length) {
           this.startLevel(this.levelIndex + 1);
         } else {
-          this.state = "VICTORY";
+          this.state = "win";
         }
       }
       return;
     }
 
-    if (this.state === "GAME_OVER" || this.state === "VICTORY") {
+    if (this.state === "lose" || this.state === "win") {
       if (this.input.consume("start") || this.input.consume("beat")) {
         this.resetGame();
       }
       return;
     }
 
-    // PLAYING state
+    // playing state
     if (this.input.consume("pause")) {
-      this.state = "PAUSED";
+      this.state = "paused";
       return;
     }
 
@@ -207,15 +207,15 @@ window.BonsaiGame = class BonsaiGame {
 
     // Check lose / level-complete conditions
     if (this.harmony <= 0) {
-      this.state = "GAME_OVER";
+      this.state = "lose";
       return;
     }
 
     if (this.resolvedTargets >= level.totalTargets && this.targets.every((t) => t.resolved)) {
       if (this.levelIndex + 1 < this.levels.length) {
-        this.state = "LEVEL_COMPLETE";
+        this.state = "level_complete";
       } else {
-        this.state = "VICTORY";
+        this.state = "win";
       }
     }
   }
@@ -300,7 +300,7 @@ window.BonsaiGame = class BonsaiGame {
     // Draw Bonsai Tree
     this.tree.draw(ctx);
 
-    if (this.state === "TITLE") {
+    if (this.state === "menu") {
       this._drawTitleScreen(ctx, W, H);
       return;
     }
@@ -320,9 +320,9 @@ window.BonsaiGame = class BonsaiGame {
     this._drawMetronome(ctx);
     this._drawHUD(ctx, W, H);
 
-    if (this.state === "PAUSED") {
+    if (this.state === "paused") {
       this._drawOverlay(ctx, W, H, "PAUSED", "Press P or ESC to resume • R to restart");
-    } else if (this.state === "LEVEL_COMPLETE") {
+    } else if (this.state === "level_complete") {
       const lvl = this.levels[this.levelIndex];
       this._drawOverlay(
         ctx,
@@ -331,7 +331,7 @@ window.BonsaiGame = class BonsaiGame {
         `Level ${lvl.id} Complete!`,
         `${lvl.name} mastered. Press SPACE or Click for Level ${lvl.id + 1}.`
       );
-    } else if (this.state === "GAME_OVER") {
+    } else if (this.state === "lose") {
       this._drawOverlay(
         ctx,
         W,
@@ -339,7 +339,7 @@ window.BonsaiGame = class BonsaiGame {
         "Harmony Lost",
         `Final Score: ${this.score} • Press SPACE or Click to try again.`
       );
-    } else if (this.state === "VICTORY") {
+    } else if (this.state === "win") {
       this._drawOverlay(
         ctx,
         W,
