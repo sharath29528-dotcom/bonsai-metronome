@@ -100,8 +100,14 @@ window.BonsaiGame = class BonsaiGame {
     this.player.vx = 0;
     this.player.vy = 0;
     for (let i = 1; i < this.platforms.length; i++) {
+      this.platforms[i].x = this.platforms[i].baseX;
+      this.platforms[i].solid = false;
       this.platforms[i].matchedOnce = false;
     }
+    this.knots = [
+      new this.entities.BranchKnot(this.tree.nodes[1].x, this.tree.nodes[1].y + 20, 1.8, 0),
+      new this.entities.BranchKnot(this.tree.nodes[3].x, this.tree.nodes[3].y + 20, 1.8, Math.PI)
+    ];
     this.state = "playing";
     this.input.clearAll();
   }
@@ -294,6 +300,13 @@ window.BonsaiGame = class BonsaiGame {
       if (this.particles[i].life <= 0) {
         this.particles.splice(i, 1);
       }
+    }
+
+    // Check if player reached the zen exit gate
+    const gate = { x: this.cfg.WIDTH - 173, y: 375, w: 76, h: 110 };
+    if (this.player._overlaps(gate)) {
+      this.state = "win";
+      return;
     }
 
     // Check lose / level-complete conditions
