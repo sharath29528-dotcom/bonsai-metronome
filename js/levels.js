@@ -66,6 +66,21 @@ window.BonsaiLevels = [
     name: "Autumn Wind",
     bpm: 105,
     totalTargets: 24,
+    moves: 22,
+    hint: "Narrower steps & more growing knots! Climb carefully to the gate.",
+    platforms: [
+      { x: 0, y: 485, w: 960, h: 115, bpm: 105, solid: true, baseX: 0, moveRange: 0, matchedOnce: true },
+      { x: 180, y: 420, w: 95, h: 16, bpm: 105, solid: true, baseX: 180, moveRange: 25, matchedOnce: false },
+      { x: 340, y: 345, w: 95, h: 16, bpm: 105, solid: true, baseX: 340, moveRange: 30, matchedOnce: false },
+      { x: 510, y: 270, w: 95, h: 16, bpm: 105, solid: true, baseX: 510, moveRange: 30, matchedOnce: false },
+      { x: 680, y: 345, w: 100, h: 16, bpm: 105, solid: true, baseX: 680, moveRange: 25, matchedOnce: false }
+    ],
+    knots: [
+      { x: 280, y: 380, cycleSpeed: 2.0, phaseOffset: 0 },
+      { x: 445, y: 305, cycleSpeed: 2.2, phaseOffset: 1.5 },
+      { x: 615, y: 295, cycleSpeed: 2.0, phaseOffset: 3.1 },
+      { x: 740, y: 410, cycleSpeed: 2.3, phaseOffset: 4.5 }
+    ],
     subtitle: "Brisk tempo. Stay calm as the leaves turn."
   },
   {
